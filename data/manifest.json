@@ -1,0 +1,850 @@
+{
+  "schema_version": "1.0",
+  "primary_dataset": "oecd_icio_2022_16x16",
+  "source": {
+    "name": "OECD Inter-Country Input-Output (ICIO) Tables, 2025 Edition",
+    "benchmark_year": 2022,
+    "raw_dimensions": "85 entities x 50 ISIC Rev.4 industries (4,250 x 4,250)",
+    "units": "Millions of current USD",
+    "url": "https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html",
+    "tiva_url": "https://www.oecd.org/en/topics/sub-issues/trade-in-value-added.html",
+    "raw_source_sha256": {
+      "Z_2022.npz": "1f4af42aa8afc708e864461323cfff61601bce551887b0b5726c705887654a73",
+      "X_2022.npz": "1b2e8f04584e59adefc34f22e34930445eb6cbec7c2e842d5ed6568d9cede036",
+      "VA_2022.npz": "5a61c8b7772d673c083d22fe31f230d0c56097ea84507de95264f1b411d6e41e",
+      "FD_2022.npz": "d0c0a6defbe96925c3bd8111733ecd46e512e2a671495fcdcaf715fe63ca278d"
+    }
+  },
+  "citations": [
+    "Leontief, W. (1936). Quantitative Input and Output Relations in the Economic Systems of the United States. Review of Economics and Statistics, 18(3), 105-125.",
+    "Koopman, R., Wang, Z., & Wei, S.-J. (2014). Tracing Value-Added and Double Counting in Gross Exports. American Economic Review, 104(2), 459-494.",
+    "Wang, Z., Wei, S.-J., & Zhu, K. (2013/2018). Quantifying International Production Sharing at the Bilateral and Sector Levels. NBER Working Paper 19677.",
+    "OECD (2025). OECD Inter-Country Input-Output (ICIO) Tables, 2025 Edition & Trade in Value Added (TiVA) Database."
+  ],
+  "datasets": {
+    "oecd_icio_2022_8x8": {
+      "name": "oecd_icio_2022_8x8",
+      "file": "oecd_icio_2022_8x8.bin",
+      "bytes": 36416,
+      "sha256": "91752dc17ef121b9117796b29c6782f81c2109ff7596bebe79ae11af81364b8e",
+      "N": 64,
+      "C": 8,
+      "S": 8,
+      "K": 4,
+      "countries": [
+        "USA",
+        "CHN",
+        "DEU",
+        "JPN",
+        "GBR",
+        "IND",
+        "VNM",
+        "ROW"
+      ],
+      "country_names": {
+        "USA": "United States",
+        "CHN": "China",
+        "DEU": "Germany",
+        "JPN": "Japan",
+        "GBR": "United Kingdom",
+        "IND": "India",
+        "VNM": "Viet Nam",
+        "ROW": "Rest of World"
+      },
+      "sectors": [
+        {
+          "code": "PRI",
+          "label": "Agriculture, mining & energy extraction",
+          "isic_rev4": [
+            "01",
+            "02",
+            "03",
+            "05",
+            "06",
+            "07",
+            "08",
+            "09"
+          ]
+        },
+        {
+          "code": "LGT",
+          "label": "Food, textiles, apparel, wood & paper",
+          "isic_rev4": [
+            "10T12",
+            "13T15",
+            "16",
+            "17T18"
+          ]
+        },
+        {
+          "code": "HVY",
+          "label": "Chemicals, petroleum, plastics & metals",
+          "isic_rev4": [
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24A",
+            "24B",
+            "25"
+          ]
+        },
+        {
+          "code": "TEC",
+          "label": "Electronics, machinery & transport equip.",
+          "isic_rev4": [
+            "26",
+            "27",
+            "28",
+            "29",
+            "301",
+            "302T309",
+            "31T33"
+          ]
+        },
+        {
+          "code": "UTL",
+          "label": "Utilities & construction",
+          "isic_rev4": [
+            "35",
+            "36T39",
+            "41T43"
+          ]
+        },
+        {
+          "code": "TRD",
+          "label": "Trade, hospitality & transport logistics",
+          "isic_rev4": [
+            "45T47",
+            "55T56",
+            "49",
+            "50",
+            "51",
+            "52",
+            "53"
+          ]
+        },
+        {
+          "code": "BUS",
+          "label": "ICT, finance, real estate & business services",
+          "isic_rev4": [
+            "58T60",
+            "61",
+            "62T63",
+            "64T66",
+            "68",
+            "69T75",
+            "77T82"
+          ]
+        },
+        {
+          "code": "PUB",
+          "label": "Public, education, health & community services",
+          "isic_rev4": [
+            "84",
+            "85",
+            "86T88",
+            "90T93",
+            "94T96",
+            "97T98"
+          ]
+        }
+      ],
+      "shocks": [
+        {
+          "id": "global_export_demand_10pct",
+          "label": "+10% Global Export Demand Surge"
+        },
+        {
+          "id": "tech_supply_chain_reallocation",
+          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+        },
+        {
+          "id": "eu_green_industrial_push",
+          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+        },
+        {
+          "id": "south_se_asia_apparel_surge",
+          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+        }
+      ],
+      "totals_usd_millions": {
+        "world_gross_output": 199690648.76,
+        "world_value_added": 96280536.29,
+        "world_gross_exports": 18259731.96,
+        "world_dva": 15679535.55,
+        "world_fva": 2580196.42,
+        "world_dvx": 2580196.42
+      },
+      "accounting_verification": {
+        "max_raw_oecd_va_closure_rel_diff": 1.3723695428867779e-05,
+        "max_vB_minus_1": 1.1102230246251565e-15,
+        "dva_plus_fva_minus_e_rel": 5.100417555736249e-17,
+        "global_fva_minus_dvx_rel": 0.0
+      }
+    },
+    "oecd_icio_2022_16x8": {
+      "name": "oecd_icio_2022_16x8",
+      "file": "oecd_icio_2022_16x8.bin",
+      "bytes": 138304,
+      "sha256": "fae3ba6616b3518971af669d9e23e0822d050cea2be7fade97a7684b0c37c09f",
+      "N": 128,
+      "C": 16,
+      "S": 8,
+      "K": 4,
+      "countries": [
+        "USA",
+        "CHN",
+        "DEU",
+        "JPN",
+        "GBR",
+        "FRA",
+        "KOR",
+        "IND",
+        "MEX",
+        "CAN",
+        "ITA",
+        "NLD",
+        "TWN",
+        "VNM",
+        "BGD",
+        "ROW"
+      ],
+      "country_names": {
+        "USA": "United States",
+        "CHN": "China",
+        "DEU": "Germany",
+        "JPN": "Japan",
+        "GBR": "United Kingdom",
+        "FRA": "France",
+        "KOR": "Korea",
+        "IND": "India",
+        "MEX": "Mexico",
+        "CAN": "Canada",
+        "ITA": "Italy",
+        "NLD": "Netherlands",
+        "TWN": "Chinese Taipei",
+        "VNM": "Viet Nam",
+        "BGD": "Bangladesh",
+        "ROW": "Rest of World"
+      },
+      "sectors": [
+        {
+          "code": "PRI",
+          "label": "Agriculture, mining & energy extraction",
+          "isic_rev4": [
+            "01",
+            "02",
+            "03",
+            "05",
+            "06",
+            "07",
+            "08",
+            "09"
+          ]
+        },
+        {
+          "code": "LGT",
+          "label": "Food, textiles, apparel, wood & paper",
+          "isic_rev4": [
+            "10T12",
+            "13T15",
+            "16",
+            "17T18"
+          ]
+        },
+        {
+          "code": "HVY",
+          "label": "Chemicals, petroleum, plastics & metals",
+          "isic_rev4": [
+            "19",
+            "20",
+            "21",
+            "22",
+            "23",
+            "24A",
+            "24B",
+            "25"
+          ]
+        },
+        {
+          "code": "TEC",
+          "label": "Electronics, machinery & transport equip.",
+          "isic_rev4": [
+            "26",
+            "27",
+            "28",
+            "29",
+            "301",
+            "302T309",
+            "31T33"
+          ]
+        },
+        {
+          "code": "UTL",
+          "label": "Utilities & construction",
+          "isic_rev4": [
+            "35",
+            "36T39",
+            "41T43"
+          ]
+        },
+        {
+          "code": "TRD",
+          "label": "Trade, hospitality & transport logistics",
+          "isic_rev4": [
+            "45T47",
+            "55T56",
+            "49",
+            "50",
+            "51",
+            "52",
+            "53"
+          ]
+        },
+        {
+          "code": "BUS",
+          "label": "ICT, finance, real estate & business services",
+          "isic_rev4": [
+            "58T60",
+            "61",
+            "62T63",
+            "64T66",
+            "68",
+            "69T75",
+            "77T82"
+          ]
+        },
+        {
+          "code": "PUB",
+          "label": "Public, education, health & community services",
+          "isic_rev4": [
+            "84",
+            "85",
+            "86T88",
+            "90T93",
+            "94T96",
+            "97T98"
+          ]
+        }
+      ],
+      "shocks": [
+        {
+          "id": "global_export_demand_10pct",
+          "label": "+10% Global Export Demand Surge"
+        },
+        {
+          "id": "tech_supply_chain_reallocation",
+          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+        },
+        {
+          "id": "eu_green_industrial_push",
+          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+        },
+        {
+          "id": "south_se_asia_apparel_surge",
+          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+        }
+      ],
+      "totals_usd_millions": {
+        "world_gross_output": 199690648.76,
+        "world_value_added": 96280536.29,
+        "world_gross_exports": 22318719.4,
+        "world_dva": 18386324.87,
+        "world_fva": 3932394.53,
+        "world_dvx": 3932394.53
+      },
+      "accounting_verification": {
+        "max_raw_oecd_va_closure_rel_diff": 1.3723695428708447e-05,
+        "max_vB_minus_1": 1.6653345369377348e-15,
+        "dva_plus_fva_minus_e_rel": 3.1296236959565554e-17,
+        "global_fva_minus_dvx_rel": 0.0
+      }
+    },
+    "oecd_icio_2022_16x16": {
+      "name": "oecd_icio_2022_16x16",
+      "file": "oecd_icio_2022_16x16.bin",
+      "bytes": 538688,
+      "sha256": "9d8ba7778b3712e4e9e6bc73263c804d21c227d56706e379d499964f28c2af4d",
+      "N": 256,
+      "C": 16,
+      "S": 16,
+      "K": 4,
+      "countries": [
+        "USA",
+        "CHN",
+        "DEU",
+        "JPN",
+        "GBR",
+        "FRA",
+        "KOR",
+        "IND",
+        "MEX",
+        "CAN",
+        "ITA",
+        "NLD",
+        "TWN",
+        "VNM",
+        "BGD",
+        "ROW"
+      ],
+      "country_names": {
+        "USA": "United States",
+        "CHN": "China",
+        "DEU": "Germany",
+        "JPN": "Japan",
+        "GBR": "United Kingdom",
+        "FRA": "France",
+        "KOR": "Korea",
+        "IND": "India",
+        "MEX": "Mexico",
+        "CAN": "Canada",
+        "ITA": "Italy",
+        "NLD": "Netherlands",
+        "TWN": "Chinese Taipei",
+        "VNM": "Viet Nam",
+        "BGD": "Bangladesh",
+        "ROW": "Rest of World"
+      },
+      "sectors": [
+        {
+          "code": "AGR",
+          "label": "Agriculture, forestry & fishing",
+          "isic_rev4": [
+            "01",
+            "02",
+            "03"
+          ]
+        },
+        {
+          "code": "MIN",
+          "label": "Mining, oil, gas & quarrying",
+          "isic_rev4": [
+            "05",
+            "06",
+            "07",
+            "08",
+            "09"
+          ]
+        },
+        {
+          "code": "FBT",
+          "label": "Food, beverages & tobacco",
+          "isic_rev4": [
+            "10T12"
+          ]
+        },
+        {
+          "code": "TEX",
+          "label": "Textiles, wearing apparel & leather",
+          "isic_rev4": [
+            "13T15"
+          ]
+        },
+        {
+          "code": "WPP",
+          "label": "Wood, paper & printing",
+          "isic_rev4": [
+            "16",
+            "17T18"
+          ]
+        },
+        {
+          "code": "CHM",
+          "label": "Coke, petroleum, chemicals, pharma & plastics",
+          "isic_rev4": [
+            "19",
+            "20",
+            "21",
+            "22"
+          ]
+        },
+        {
+          "code": "MET",
+          "label": "Non-metallic minerals, basic & fabricated metals",
+          "isic_rev4": [
+            "23",
+            "24A",
+            "24B",
+            "25"
+          ]
+        },
+        {
+          "code": "ELC",
+          "label": "Computer, electronic, optical & electrical equip.",
+          "isic_rev4": [
+            "26",
+            "27"
+          ]
+        },
+        {
+          "code": "MCH",
+          "label": "Machinery & equipment n.e.c.",
+          "isic_rev4": [
+            "28"
+          ]
+        },
+        {
+          "code": "TRN",
+          "label": "Motor vehicles & transport equipment",
+          "isic_rev4": [
+            "29",
+            "301",
+            "302T309"
+          ]
+        },
+        {
+          "code": "OMF",
+          "label": "Furniture & other manufacturing",
+          "isic_rev4": [
+            "31T33"
+          ]
+        },
+        {
+          "code": "UTL",
+          "label": "Electricity, gas, water & construction",
+          "isic_rev4": [
+            "35",
+            "36T39",
+            "41T43"
+          ]
+        },
+        {
+          "code": "TRD",
+          "label": "Wholesale, retail trade & hospitality",
+          "isic_rev4": [
+            "45T47",
+            "55T56"
+          ]
+        },
+        {
+          "code": "LOG",
+          "label": "Transport, warehousing & postal logistics",
+          "isic_rev4": [
+            "49",
+            "50",
+            "51",
+            "52",
+            "53"
+          ]
+        },
+        {
+          "code": "ICT",
+          "label": "Telecom, IT, finance, real estate & prof. services",
+          "isic_rev4": [
+            "58T60",
+            "61",
+            "62T63",
+            "64T66",
+            "68",
+            "69T75",
+            "77T82"
+          ]
+        },
+        {
+          "code": "PUB",
+          "label": "Public admin, education, health & other services",
+          "isic_rev4": [
+            "84",
+            "85",
+            "86T88",
+            "90T93",
+            "94T96",
+            "97T98"
+          ]
+        }
+      ],
+      "shocks": [
+        {
+          "id": "global_export_demand_10pct",
+          "label": "+10% Global Export Demand Surge"
+        },
+        {
+          "id": "tech_supply_chain_reallocation",
+          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+        },
+        {
+          "id": "eu_green_industrial_push",
+          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+        },
+        {
+          "id": "south_se_asia_apparel_surge",
+          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+        }
+      ],
+      "totals_usd_millions": {
+        "world_gross_output": 199690648.76,
+        "world_value_added": 96280536.29,
+        "world_gross_exports": 22318719.4,
+        "world_dva": 18332034.58,
+        "world_fva": 3986684.82,
+        "world_dvx": 3986684.82
+      },
+      "accounting_verification": {
+        "max_raw_oecd_va_closure_rel_diff": 1.3723695428867779e-05,
+        "max_vB_minus_1": 2.7755575615628914e-15,
+        "dva_plus_fva_minus_e_rel": 6.259247391913113e-17,
+        "global_fva_minus_dvx_rel": 2.086415797304371e-17
+      }
+    },
+    "oecd_icio_2022_32x16": {
+      "name": "oecd_icio_2022_32x16",
+      "file": "oecd_icio_2022_32x16.bin",
+      "bytes": 2125888,
+      "sha256": "9484af0a5cd778bdba3240e613c21c0e7f071347dc34b5e81c908d79fc2fcbf2",
+      "N": 512,
+      "C": 32,
+      "S": 16,
+      "K": 4,
+      "countries": [
+        "USA",
+        "CHN",
+        "DEU",
+        "JPN",
+        "GBR",
+        "FRA",
+        "KOR",
+        "IND",
+        "MEX",
+        "CAN",
+        "ITA",
+        "NLD",
+        "TWN",
+        "VNM",
+        "BGD",
+        "BRA",
+        "AUS",
+        "ESP",
+        "CHE",
+        "NOR",
+        "MYS",
+        "THA",
+        "IDN",
+        "POL",
+        "BEL",
+        "SWE",
+        "TUR",
+        "SAU",
+        "IRL",
+        "AUT",
+        "ZAF",
+        "ROW"
+      ],
+      "country_names": {
+        "USA": "United States",
+        "CHN": "China",
+        "DEU": "Germany",
+        "JPN": "Japan",
+        "GBR": "United Kingdom",
+        "FRA": "France",
+        "KOR": "Korea",
+        "IND": "India",
+        "MEX": "Mexico",
+        "CAN": "Canada",
+        "ITA": "Italy",
+        "NLD": "Netherlands",
+        "TWN": "Chinese Taipei",
+        "VNM": "Viet Nam",
+        "BGD": "Bangladesh",
+        "BRA": "Brazil",
+        "AUS": "Australia",
+        "ESP": "Spain",
+        "CHE": "Switzerland",
+        "NOR": "Norway",
+        "MYS": "Malaysia",
+        "THA": "Thailand",
+        "IDN": "Indonesia",
+        "POL": "Poland",
+        "BEL": "Belgium",
+        "SWE": "Sweden",
+        "TUR": "Turkiye",
+        "SAU": "Saudi Arabia",
+        "IRL": "Ireland",
+        "AUT": "Austria",
+        "ZAF": "South Africa",
+        "ROW": "Rest of World"
+      },
+      "sectors": [
+        {
+          "code": "AGR",
+          "label": "Agriculture, forestry & fishing",
+          "isic_rev4": [
+            "01",
+            "02",
+            "03"
+          ]
+        },
+        {
+          "code": "MIN",
+          "label": "Mining, oil, gas & quarrying",
+          "isic_rev4": [
+            "05",
+            "06",
+            "07",
+            "08",
+            "09"
+          ]
+        },
+        {
+          "code": "FBT",
+          "label": "Food, beverages & tobacco",
+          "isic_rev4": [
+            "10T12"
+          ]
+        },
+        {
+          "code": "TEX",
+          "label": "Textiles, wearing apparel & leather",
+          "isic_rev4": [
+            "13T15"
+          ]
+        },
+        {
+          "code": "WPP",
+          "label": "Wood, paper & printing",
+          "isic_rev4": [
+            "16",
+            "17T18"
+          ]
+        },
+        {
+          "code": "CHM",
+          "label": "Coke, petroleum, chemicals, pharma & plastics",
+          "isic_rev4": [
+            "19",
+            "20",
+            "21",
+            "22"
+          ]
+        },
+        {
+          "code": "MET",
+          "label": "Non-metallic minerals, basic & fabricated metals",
+          "isic_rev4": [
+            "23",
+            "24A",
+            "24B",
+            "25"
+          ]
+        },
+        {
+          "code": "ELC",
+          "label": "Computer, electronic, optical & electrical equip.",
+          "isic_rev4": [
+            "26",
+            "27"
+          ]
+        },
+        {
+          "code": "MCH",
+          "label": "Machinery & equipment n.e.c.",
+          "isic_rev4": [
+            "28"
+          ]
+        },
+        {
+          "code": "TRN",
+          "label": "Motor vehicles & transport equipment",
+          "isic_rev4": [
+            "29",
+            "301",
+            "302T309"
+          ]
+        },
+        {
+          "code": "OMF",
+          "label": "Furniture & other manufacturing",
+          "isic_rev4": [
+            "31T33"
+          ]
+        },
+        {
+          "code": "UTL",
+          "label": "Electricity, gas, water & construction",
+          "isic_rev4": [
+            "35",
+            "36T39",
+            "41T43"
+          ]
+        },
+        {
+          "code": "TRD",
+          "label": "Wholesale, retail trade & hospitality",
+          "isic_rev4": [
+            "45T47",
+            "55T56"
+          ]
+        },
+        {
+          "code": "LOG",
+          "label": "Transport, warehousing & postal logistics",
+          "isic_rev4": [
+            "49",
+            "50",
+            "51",
+            "52",
+            "53"
+          ]
+        },
+        {
+          "code": "ICT",
+          "label": "Telecom, IT, finance, real estate & prof. services",
+          "isic_rev4": [
+            "58T60",
+            "61",
+            "62T63",
+            "64T66",
+            "68",
+            "69T75",
+            "77T82"
+          ]
+        },
+        {
+          "code": "PUB",
+          "label": "Public admin, education, health & other services",
+          "isic_rev4": [
+            "84",
+            "85",
+            "86T88",
+            "90T93",
+            "94T96",
+            "97T98"
+          ]
+        }
+      ],
+      "shocks": [
+        {
+          "id": "global_export_demand_10pct",
+          "label": "+10% Global Export Demand Surge"
+        },
+        {
+          "id": "tech_supply_chain_reallocation",
+          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+        },
+        {
+          "id": "eu_green_industrial_push",
+          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+        },
+        {
+          "id": "south_se_asia_apparel_surge",
+          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+        }
+      ],
+      "totals_usd_millions": {
+        "world_gross_output": 199690648.76,
+        "world_value_added": 96280536.29,
+        "world_gross_exports": 25629789.43,
+        "world_dva": 20289451.24,
+        "world_fva": 5340338.19,
+        "world_dvx": 5340338.19
+      },
+      "accounting_verification": {
+        "max_raw_oecd_va_closure_rel_diff": 1.372369542966444e-05,
+        "max_vB_minus_1": 4.440892098500626e-15,
+        "dva_plus_fva_minus_e_rel": 4.5421879928271245e-17,
+        "global_fva_minus_dvx_rel": 3.6337503942616995e-17
+      }
+    }
+  }
+}

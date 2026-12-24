@@ -1,0 +1,401 @@
+{
+  "hardware": {
+    "cpu": "Apple M5",
+    "macos": "27.3.1",
+    "clang": "Apple clang version 21.0.0 (clang-2100.5.3.3)",
+    "python": "3.11.15"
+  },
+  "binary_bytes": 16631,
+  "primary_dataset": "oecd_icio_2022_16x16",
+  "primary_max_identity_err": 2.9976021664879227e-15,
+  "benchmarks": [
+    {
+      "dataset": "oecd_icio_2022_8x8",
+      "label": "8x8 (N=64)",
+      "N": 64,
+      "C": 8,
+      "S": 8,
+      "K": 4,
+      "parity_class": "Class A (<1e-12)",
+      "max_b_err_vs_scipy": 1.1102230246251565e-15,
+      "max_b_err_vs_numpy": 6.661338147750939e-16,
+      "max_b_err_vs_c": 0.0,
+      "max_tiva_rel_err_vs_scipy": 4.005265200445606e-16,
+      "max_vB_minus_1": 1.3322676295501878e-15,
+      "global_fva_minus_dvx_rel": 5.10041755573625e-17,
+      "dva_plus_fva_minus_e_rel": 5.10041755573625e-17,
+      "arm64": {
+        "compute_ms_median": 0.044375,
+        "compute_ms_min": 0.043291666666666666,
+        "e2e_ms_median": 2.186083991546184,
+        "e2e_ms_min": 1.8957080028485507
+      },
+      "c_o3": {
+        "compute_ms_median": 0.051744,
+        "compute_ms_min": 0.048351,
+        "e2e_ms_median": 2.335790981305763,
+        "e2e_ms_min": 2.162333024898544
+      },
+      "numpy_accelerate": {
+        "compute_ms_median": 0.07387500954791903,
+        "compute_ms_min": 0.07137499051168561,
+        "e2e_ms_median": 116.94141701445915,
+        "e2e_ms_min": 113.69549998198636
+      },
+      "speedup_arm_vs_c_compute": 1.166061971830986,
+      "speedup_arm_vs_numpy_compute": 1.664788947558739,
+      "speedup_arm_vs_numpy_e2e": 53.4935608451843
+    },
+    {
+      "dataset": "oecd_icio_2022_16x8",
+      "label": "16x8 (N=128)",
+      "N": 128,
+      "C": 16,
+      "S": 8,
+      "K": 4,
+      "parity_class": "Class A (<1e-12)",
+      "max_b_err_vs_scipy": 2.886579864025407e-15,
+      "max_b_err_vs_numpy": 6.661338147750939e-16,
+      "max_b_err_vs_c": 0.0,
+      "max_tiva_rel_err_vs_scipy": 5.05286481626066e-16,
+      "max_vB_minus_1": 1.9984014443252818e-15,
+      "global_fva_minus_dvx_rel": 0.0,
+      "dva_plus_fva_minus_e_rel": 4.172831594608741e-17,
+      "arm64": {
+        "compute_ms_median": 0.32154166666666667,
+        "compute_ms_min": 0.301,
+        "e2e_ms_median": 2.7014999941457063,
+        "e2e_ms_min": 2.4257079930976033
+      },
+      "c_o3": {
+        "compute_ms_median": 0.347903,
+        "compute_ms_min": 0.34531900000000004,
+        "e2e_ms_median": 2.6347499806433916,
+        "e2e_ms_min": 2.468459017109126
+      },
+      "numpy_accelerate": {
+        "compute_ms_median": 0.2168749924749136,
+        "compute_ms_min": 0.21141700563021004,
+        "e2e_ms_median": 126.87683399417438,
+        "e2e_ms_min": 122.66016600187868
+      },
+      "speedup_arm_vs_c_compute": 1.0819841907477,
+      "speedup_arm_vs_numpy_compute": 0.6744848800567482,
+      "speedup_arm_vs_numpy_e2e": 46.965328250647126
+    },
+    {
+      "dataset": "oecd_icio_2022_16x16",
+      "label": "16x16 (N=256)",
+      "N": 256,
+      "C": 16,
+      "S": 16,
+      "K": 4,
+      "parity_class": "Class A (<1e-12)",
+      "max_b_err_vs_scipy": 3.774758283725532e-15,
+      "max_b_err_vs_numpy": 4.440892098500626e-16,
+      "max_b_err_vs_c": 0.0,
+      "max_tiva_rel_err_vs_scipy": 2.129562724294275e-15,
+      "max_vB_minus_1": 2.9976021664879227e-15,
+      "global_fva_minus_dvx_rel": 0.0,
+      "dva_plus_fva_minus_e_rel": 4.1728315946087414e-17,
+      "arm64": {
+        "compute_ms_median": 3.518958333333333,
+        "compute_ms_min": 3.3397083333333333,
+        "e2e_ms_median": 6.20049997814931,
+        "e2e_ms_min": 5.984540999634191
+      },
+      "c_o3": {
+        "compute_ms_median": 3.682085,
+        "compute_ms_min": 3.4839189999999998,
+        "e2e_ms_median": 6.220583978574723,
+        "e2e_ms_min": 5.846499989274889
+      },
+      "numpy_accelerate": {
+        "compute_ms_median": 0.8369580027647316,
+        "compute_ms_min": 0.7850000110920519,
+        "e2e_ms_median": 110.3897079883609,
+        "e2e_ms_min": 109.18045899597928
+      },
+      "speedup_arm_vs_c_compute": 1.0463565212243207,
+      "speedup_arm_vs_numpy_compute": 0.23784254415195738,
+      "speedup_arm_vs_numpy_e2e": 17.803355919260788
+    },
+    {
+      "dataset": "oecd_icio_2022_32x16",
+      "label": "32x16 (N=512)",
+      "N": 512,
+      "C": 32,
+      "S": 16,
+      "K": 4,
+      "parity_class": "Class A (<1e-12)",
+      "max_b_err_vs_scipy": 5.773159728050814e-15,
+      "max_b_err_vs_numpy": 6.661338147750939e-16,
+      "max_b_err_vs_c": 0.0,
+      "max_tiva_rel_err_vs_scipy": 1.364521361927907e-15,
+      "max_vB_minus_1": 4.107825191113079e-15,
+      "global_fva_minus_dvx_rel": 0.0,
+      "dva_plus_fva_minus_e_rel": 1.0901251182785099e-16,
+      "arm64": {
+        "compute_ms_median": 26.573958333333334,
+        "compute_ms_min": 26.021333333333335,
+        "e2e_ms_median": 29.33912500157021,
+        "e2e_ms_min": 28.978083020774648
+      },
+      "c_o3": {
+        "compute_ms_median": 28.021554000000002,
+        "compute_ms_min": 27.668027000000002,
+        "e2e_ms_median": 30.96070801257156,
+        "e2e_ms_min": 30.456957989372313
+      },
+      "numpy_accelerate": {
+        "compute_ms_median": 3.8415830058511347,
+        "compute_ms_min": 3.6830829922109842,
+        "e2e_ms_median": 113.50145799224265,
+        "e2e_ms_min": 113.08691700105555
+      },
+      "speedup_arm_vs_c_compute": 1.0544742205323194,
+      "speedup_arm_vs_numpy_compute": 0.14456194134361997,
+      "speedup_arm_vs_numpy_e2e": 3.8686040563980053
+    }
+  ],
+  "primary_gvc_economies": [
+    {
+      "iso": "USA",
+      "name": "United States",
+      "gross_exports_usd_b": 2649.158814914673,
+      "dva_usd_b": 2430.7662882422715,
+      "fva_usd_b": 218.39252667240066,
+      "dvx_usd_b": 545.6037543451123,
+      "dva_pct": 91.75615574865279,
+      "fva_pct": 8.243844251347193,
+      "dvx_pct": 20.595358469012197,
+      "gvc_participation_pct": 28.83920272035939
+    },
+    {
+      "iso": "CHN",
+      "name": "China",
+      "gross_exports_usd_b": 3338.638144439393,
+      "dva_usd_b": 2823.041401825329,
+      "fva_usd_b": 515.5967426140638,
+      "dvx_usd_b": 550.4373348899425,
+      "dva_pct": 84.55667489833223,
+      "fva_pct": 15.44332510166777,
+      "dvx_pct": 16.48688210810486,
+      "gvc_participation_pct": 31.930207209772632
+    },
+    {
+      "iso": "DEU",
+      "name": "Germany",
+      "gross_exports_usd_b": 1697.1036217162612,
+      "dva_usd_b": 1261.5452952624455,
+      "fva_usd_b": 435.55832645381514,
+      "dvx_usd_b": 241.67651500910733,
+      "dva_pct": 74.33519551308596,
+      "fva_pct": 25.66480448691401,
+      "dvx_pct": 14.24052791571458,
+      "gvc_participation_pct": 39.905332402628595
+    },
+    {
+      "iso": "JPN",
+      "name": "Japan",
+      "gross_exports_usd_b": 900.3548850686195,
+      "dva_usd_b": 719.1456023103076,
+      "fva_usd_b": 181.2092827583128,
+      "dvx_usd_b": 166.87819945122558,
+      "dva_pct": 79.87357143683391,
+      "fva_pct": 20.126428563166197,
+      "dvx_pct": 18.534713613344493,
+      "gvc_participation_pct": 38.66114217651069
+    },
+    {
+      "iso": "GBR",
+      "name": "United Kingdom",
+      "gross_exports_usd_b": 895.7497111070702,
+      "dva_usd_b": 734.057401399808,
+      "fva_usd_b": 161.69230970726218,
+      "dvx_usd_b": 136.4255988745368,
+      "dva_pct": 81.94894090365663,
+      "fva_pct": 18.051059096343362,
+      "dvx_pct": 15.230325746455046,
+      "gvc_participation_pct": 33.28138484279841
+    },
+    {
+      "iso": "FRA",
+      "name": "France",
+      "gross_exports_usd_b": 889.7926372620223,
+      "dva_usd_b": 664.8741858576702,
+      "fva_usd_b": 224.91845140435177,
+      "dvx_usd_b": 127.15358512641065,
+      "dva_pct": 74.7223744066429,
+      "fva_pct": 25.277625593357072,
+      "dvx_pct": 14.290249188583363,
+      "gvc_participation_pct": 39.56787478194044
+    },
+    {
+      "iso": "KOR",
+      "name": "Korea",
+      "gross_exports_usd_b": 781.4699247246197,
+      "dva_usd_b": 509.0616289554071,
+      "fva_usd_b": 272.40829576921266,
+      "dvx_usd_b": 136.52028158037373,
+      "dva_pct": 65.14155092210288,
+      "fva_pct": 34.85844907789714,
+      "dvx_pct": 17.469678264135606,
+      "gvc_participation_pct": 52.32812734203275
+    },
+    {
+      "iso": "IND",
+      "name": "India",
+      "gross_exports_usd_b": 731.7575654148778,
+      "dva_usd_b": 560.6025581867489,
+      "fva_usd_b": 171.15500722812868,
+      "dvx_usd_b": 92.10019571754214,
+      "dva_pct": 76.61042190508945,
+      "fva_pct": 23.389578094910505,
+      "dvx_pct": 12.586162421884211,
+      "gvc_participation_pct": 35.975740516794716
+    },
+    {
+      "iso": "MEX",
+      "name": "Mexico",
+      "gross_exports_usd_b": 599.4824357666836,
+      "dva_usd_b": 413.87071222155873,
+      "fva_usd_b": 185.6117235451244,
+      "dvx_usd_b": 49.101904229261784,
+      "dva_pct": 69.03800470688616,
+      "fva_pct": 30.961995293113784,
+      "dvx_pct": 8.190716074352522,
+      "gvc_participation_pct": 39.1527113674663
+    },
+    {
+      "iso": "CAN",
+      "name": "Canada",
+      "gross_exports_usd_b": 679.157680299457,
+      "dva_usd_b": 537.8524925572439,
+      "fva_usd_b": 141.3051877422126,
+      "dvx_usd_b": 90.8524369874699,
+      "dva_pct": 79.19405289211952,
+      "fva_pct": 20.80594710788042,
+      "dvx_pct": 13.377222937007925,
+      "gvc_participation_pct": 34.18317004488834
+    },
+    {
+      "iso": "ITA",
+      "name": "Italy",
+      "gross_exports_usd_b": 706.7234772363681,
+      "dva_usd_b": 510.7559143185923,
+      "fva_usd_b": 195.9675629177762,
+      "dvx_usd_b": 92.90950849985919,
+      "dva_pct": 72.27097029744871,
+      "fva_pct": 27.729029702551347,
+      "dvx_pct": 13.146515078737794,
+      "gvc_participation_pct": 40.87554478128914
+    },
+    {
+      "iso": "NLD",
+      "name": "Netherlands",
+      "gross_exports_usd_b": 550.0492412792771,
+      "dva_usd_b": 374.6918171897298,
+      "fva_usd_b": 175.35742408954695,
+      "dvx_usd_b": 81.10710672550937,
+      "dva_pct": 68.11968621541777,
+      "fva_pct": 31.880313784582157,
+      "dvx_pct": 14.745426525246083,
+      "gvc_participation_pct": 46.625740309828245
+    },
+    {
+      "iso": "TWN",
+      "name": "Chinese Taipei",
+      "gross_exports_usd_b": 499.84645455632614,
+      "dva_usd_b": 341.3850701982166,
+      "fva_usd_b": 158.46138435810934,
+      "dvx_usd_b": 97.31121523709425,
+      "dva_pct": 68.29798772929918,
+      "fva_pct": 31.702012270700788,
+      "dvx_pct": 19.468221560853056,
+      "gvc_participation_pct": 51.17023383155384
+    },
+    {
+      "iso": "VNM",
+      "name": "Viet Nam",
+      "gross_exports_usd_b": 377.59636106614136,
+      "dva_usd_b": 193.53395300056926,
+      "fva_usd_b": 184.06240806557216,
+      "dvx_usd_b": 35.45672682757016,
+      "dva_pct": 51.2541891172169,
+      "fva_pct": 48.74581088278312,
+      "dvx_pct": 9.390113487179345,
+      "gvc_participation_pct": 58.13592436996245
+    },
+    {
+      "iso": "BGD",
+      "name": "Bangladesh",
+      "gross_exports_usd_b": 49.183864264873684,
+      "dva_usd_b": 43.77411280024575,
+      "fva_usd_b": 5.409751464627916,
+      "dvx_usd_b": 2.778305948496989,
+      "dva_pct": 89.0009629265924,
+      "fva_pct": 10.999037073407573,
+      "dvx_pct": 5.648815907458515,
+      "gvc_participation_pct": 16.64785298086609
+    },
+    {
+      "iso": "ROW",
+      "name": "Rest of World",
+      "gross_exports_usd_b": 6972.65458040903,
+      "dva_usd_b": 6213.076146993044,
+      "fva_usd_b": 759.5784334159856,
+      "dvx_usd_b": 1540.37214875699,
+      "dva_pct": 89.10632350051924,
+      "fva_pct": 10.893676499480737,
+      "dvx_pct": 22.091617059088975,
+      "gvc_participation_pct": 32.98529355856971
+    }
+  ],
+  "primary_shocks": [
+    {
+      "id": "global_export_demand_10pct",
+      "label": "+10% Global Export Demand Surge",
+      "global_demand_shock_usd_b": 2231.8719399525694,
+      "global_output_response_usd_b": 5151.758024983872,
+      "global_va_response_usd_b": 2231.871939952569,
+      "va_identity_err_usd_m": 4.656612873077393e-10,
+      "usa_dva_usd_b": 297.6370042587384,
+      "chn_dva_usd_b": 337.34787367152705,
+      "deu_dva_usd_b": 150.32218102715532
+    },
+    {
+      "id": "tech_supply_chain_reallocation",
+      "label": "25% China Electronics Export Reallocation to Peer Hubs",
+      "global_demand_shock_usd_b": -5.820766091346741e-14,
+      "global_output_response_usd_b": -187.3353635756022,
+      "global_va_response_usd_b": 7.275957614183426e-14,
+      "va_identity_err_usd_m": 1.3096723705530167e-10,
+      "usa_dva_usd_b": 37.31297588614587,
+      "chn_dva_usd_b": -164.80778847756062,
+      "deu_dva_usd_b": -0.0757350232212385
+    },
+    {
+      "id": "eu_green_industrial_push",
+      "label": "+15% EU Industrial & Clean-Grid Demand Push",
+      "global_demand_shock_usd_b": 93.45528570242713,
+      "global_output_response_usd_b": 230.63614144609198,
+      "global_va_response_usd_b": 93.45528570242715,
+      "va_identity_err_usd_m": 1.4551915228366852e-11,
+      "usa_dva_usd_b": 2.283871840359233,
+      "chn_dva_usd_b": 4.004663350565051,
+      "deu_dva_usd_b": 40.00657331369849
+    },
+    {
+      "id": "south_se_asia_apparel_surge",
+      "label": "+20% South & SE Asia Textiles/Apparel Export Surge",
+      "global_demand_shock_usd_b": 26.969939459577457,
+      "global_output_response_usd_b": 78.26747226934253,
+      "global_va_response_usd_b": 26.969939459577454,
+      "va_identity_err_usd_m": 3.637978807091713e-12,
+      "usa_dva_usd_b": 0.521395603544358,
+      "chn_dva_usd_b": 3.1844265346268177,
+      "deu_dva_usd_b": 0.13992730007051782
+    }
+  ]
+}

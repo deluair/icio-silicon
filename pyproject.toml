@@ -1,0 +1,29 @@
+[project]
+name = "icio-silicon"
+version = "0.1.0"
+description = "OECD ICIO Leontief Inverse & Koopman-Wang-Wei (KWW) Global Value Chain (TiVA) Decomposition in Pure Raw ARM64 + NEON Machine Code on Apple Silicon"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "Md Deluair Hossen", email = "dulal1986@gmail.com" }]
+# Core silicon emitter uses Python stdlib ONLY (zero dependencies).
+dependencies = []
+
+[project.optional-dependencies]
+bench = [
+    "numpy>=2.0",
+    "scipy>=1.14",
+    "matplotlib>=3.9",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
