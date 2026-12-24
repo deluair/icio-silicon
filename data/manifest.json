@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.0",
+  "schema_version": "1.1",
   "primary_dataset": "oecd_icio_2022_16x16",
   "source": {
     "name": "OECD Inter-Country Input-Output (ICIO) Tables, 2025 Edition",
@@ -8,25 +8,45 @@
     "units": "Millions of current USD",
     "url": "https://www.oecd.org/en/data/datasets/inter-country-input-output-tables.html",
     "tiva_url": "https://www.oecd.org/en/topics/sub-issues/trade-in-value-added.html",
-    "raw_source_sha256": {
-      "Z_2022.npz": "1f4af42aa8afc708e864461323cfff61601bce551887b0b5726c705887654a73",
-      "X_2022.npz": "1b2e8f04584e59adefc34f22e34930445eb6cbec7c2e842d5ed6568d9cede036",
-      "VA_2022.npz": "5a61c8b7772d673c083d22fe31f230d0c56097ea84507de95264f1b411d6e41e",
-      "FD_2022.npz": "d0c0a6defbe96925c3bd8111733ecd46e512e2a671495fcdcaf715fe63ca278d"
+    "archive_urls": [
+      "https://webfs-sti.oecd.org/files/STI-PIE/ICIO/2025/ICIO2025econZ.zip",
+      "https://webfs-sti.oecd.org/files/STI-PIE/ICIO/2025/ICIO2025econOTHER.zip"
+    ],
+    "licence": "OECD Terms and Conditions (https://www.oecd.org/en/about/terms-conditions.html)",
+    "extraction_date": "2026-04-07",
+    "ingest_mode": "pre_extracted_npz_from_oecd_rdata",
+    "reproduction_note": "Download ICIO2025econZ.zip and ICIO2025econOTHER.zip from the OECD archive URLs, extract ICIO2025econ{Z,X,VA,FD}.RData (use 7z for Deflate64 econZ.zip), and run `python scripts/prepare_oecd_icio_data.py --rdata-dir <dir>` to verify axis labels and regenerate all four .bin files identically.",
+    "split_entity_validation": {
+      "chn_agg_production_max_abs": 0.0,
+      "mex_agg_production_max_abs": 0.0,
+      "cn1_cn2_fd_dest_max_abs": 0.0,
+      "mx1_mx2_fd_dest_max_abs": 0.0
+    },
+    "raw_array_f64le_sha256": {
+      "Z_2022": "6ee1a6eef209e96a7ebe694e1e3902525fed3bec10bc868d80ab89e482463856",
+      "X_2022": "d6a19c90829c27adfd311b6e582ae3aa013f4ccc84cc0f9d0e53fe3cf6c62742",
+      "VA_2022": "429b660866e6a8ac6ab6bcb145a918fceb4092cea6bbd4e42da10b2d3d9ecaa4",
+      "FD_2022": "09ab27d3c30fab3694a358a402beee588dee60703dfdc718de72b0864c826e82"
+    },
+    "raw_input_file_sha256": {
+      "Z_2022.npz": "fa9f9a05161f3fca387eab25d52178100077e6f99b242a77ef925c9b83687603",
+      "X_2022.npz": "bf42faefd15fa5d0844a9c844ed21b412c8ffbe521a6cd685ec2107534783890",
+      "VA_2022.npz": "6d780eb89e10dea22f812568d62a8879026c4e421e7cfff3ec3f10879f8a73dd",
+      "FD_2022.npz": "bb9e44c4a45e70e11a69723acf3b4eb3cbccf85d4ea6de3af30509be65b785a2"
     }
   },
   "citations": [
     "Leontief, W. (1936). Quantitative Input and Output Relations in the Economic Systems of the United States. Review of Economics and Statistics, 18(3), 105-125.",
+    "OECD (2025). OECD Inter-Country Input-Output (ICIO) Tables, 2025 Edition & Trade in Value Added (TiVA) Database.",
     "Koopman, R., Wang, Z., & Wei, S.-J. (2014). Tracing Value-Added and Double Counting in Gross Exports. American Economic Review, 104(2), 459-494.",
-    "Wang, Z., Wei, S.-J., & Zhu, K. (2013/2018). Quantifying International Production Sharing at the Bilateral and Sector Levels. NBER Working Paper 19677.",
-    "OECD (2025). OECD Inter-Country Input-Output (ICIO) Tables, 2025 Edition & Trade in Value Added (TiVA) Database."
+    "Wang, Z., Wei, S.-J., & Zhu, K. (2013/2018). Quantifying International Production Sharing at the Bilateral and Sector Levels. NBER Working Paper 19677."
   ],
   "datasets": {
     "oecd_icio_2022_8x8": {
       "name": "oecd_icio_2022_8x8",
       "file": "oecd_icio_2022_8x8.bin",
       "bytes": 36416,
-      "sha256": "91752dc17ef121b9117796b29c6782f81c2109ff7596bebe79ae11af81364b8e",
+      "sha256": "ce4cee1af98c2a0fba4d1c739dd71bccd3102821933387a97edddd5b5c64bff7",
       "N": 64,
       "C": 8,
       "S": 8,
@@ -153,26 +173,41 @@
       ],
       "shocks": [
         {
-          "id": "global_export_demand_10pct",
-          "label": "+10% Global Export Demand Surge"
+          "id": "global_final_export_demand_10pct",
+          "label": "+10% Global Cross-Border Final Demand (Final Exports)",
+          "calibration": "0.10 * FD_exp across all N country-sector nodes (excludes intermediate exports)",
+          "countries": "ALL",
+          "sectors": "ALL"
         },
         {
-          "id": "tech_supply_chain_reallocation",
-          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+          "id": "chn_electronics_final_demand_reallocation_25pct",
+          "label": "25% CHN TEC Final-Export Reallocation to USA/VNM/IND",
+          "calibration": "-25% CHN TEC (ISIC 26,27,28,29,301,302T309,31T33) FD_exp reallocated to USA/VNM/IND proportional to baseline peer FD_exp weights (zero net global dY)",
+          "countries": "CHN -> USA/VNM/IND",
+          "sectors": "TEC (ISIC 26,27,28,29,301,302T309,31T33)"
         },
         {
-          "id": "eu_green_industrial_push",
-          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+          "id": "eu4_machinery_elec_util_const_final_demand_15pct",
+          "label": "+15% DEU Machinery, Electronics & Utilities/Construction Final Exports",
+          "calibration": "+15% FD_exp in DEU across TEC[26,27,28,29,301,302T309,31T33]+UTL[35,36T39,41T43] (note: UTL includes ISIC 41T43 construction alongside utilities 35, 36T39)",
+          "countries": "DEU",
+          "sectors": "TEC[26,27,28,29,301,302T309,31T33]+UTL[35,36T39,41T43]"
         },
         {
-          "id": "south_se_asia_apparel_surge",
-          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+          "id": "bgd_vnm_ind_textiles_final_demand_20pct",
+          "label": "+20% VNM/IND LGT Final-Export Demand Surge",
+          "calibration": "+20% FD_exp in VNM/IND for LGT (ISIC 10T12,13T15,16,17T18)",
+          "countries": "VNM/IND",
+          "sectors": "LGT (ISIC 10T12,13T15,16,17T18)"
         }
       ],
       "totals_usd_millions": {
         "world_gross_output": 199690648.76,
         "world_value_added": 96280536.29,
+        "world_final_demand": 96281236.72,
         "world_gross_exports": 18259731.96,
+        "world_intermediate_exports": 10891468.45,
+        "world_final_exports": 7368263.51,
         "world_dva": 15679535.55,
         "world_fva": 2580196.42,
         "world_dvx": 2580196.42
@@ -180,7 +215,8 @@
       "accounting_verification": {
         "max_raw_oecd_va_closure_rel_diff": 1.3723695428867779e-05,
         "max_vB_minus_1": 1.1102230246251565e-15,
-        "dva_plus_fva_minus_e_rel": 5.100417555736249e-17,
+        "sector_dva_plus_fva_minus_e_rel": 5.100417555736249e-17,
+        "country_dva_plus_fva_minus_e_rel": 1.5301252667208748e-16,
         "global_fva_minus_dvx_rel": 0.0
       }
     },
@@ -188,7 +224,7 @@
       "name": "oecd_icio_2022_16x8",
       "file": "oecd_icio_2022_16x8.bin",
       "bytes": 138304,
-      "sha256": "fae3ba6616b3518971af669d9e23e0822d050cea2be7fade97a7684b0c37c09f",
+      "sha256": "d1aa36b858c478ec985c17c7bcdbeb9e5f8e07f9baa27564bed9210ec3d6746d",
       "N": 128,
       "C": 16,
       "S": 8,
@@ -331,26 +367,41 @@
       ],
       "shocks": [
         {
-          "id": "global_export_demand_10pct",
-          "label": "+10% Global Export Demand Surge"
+          "id": "global_final_export_demand_10pct",
+          "label": "+10% Global Cross-Border Final Demand (Final Exports)",
+          "calibration": "0.10 * FD_exp across all N country-sector nodes (excludes intermediate exports)",
+          "countries": "ALL",
+          "sectors": "ALL"
         },
         {
-          "id": "tech_supply_chain_reallocation",
-          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+          "id": "chn_electronics_final_demand_reallocation_25pct",
+          "label": "25% CHN TEC Final-Export Reallocation to USA/MEX/VNM/TWN/IND/KOR",
+          "calibration": "-25% CHN TEC (ISIC 26,27,28,29,301,302T309,31T33) FD_exp reallocated to USA/MEX/VNM/TWN/IND/KOR proportional to baseline peer FD_exp weights (zero net global dY)",
+          "countries": "CHN -> USA/MEX/VNM/TWN/IND/KOR",
+          "sectors": "TEC (ISIC 26,27,28,29,301,302T309,31T33)"
         },
         {
-          "id": "eu_green_industrial_push",
-          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+          "id": "eu4_machinery_elec_util_const_final_demand_15pct",
+          "label": "+15% DEU/FRA/ITA/NLD Machinery, Electronics & Utilities/Construction Final Exports",
+          "calibration": "+15% FD_exp in DEU/FRA/ITA/NLD across TEC[26,27,28,29,301,302T309,31T33]+UTL[35,36T39,41T43] (note: UTL includes ISIC 41T43 construction alongside utilities 35, 36T39)",
+          "countries": "DEU/FRA/ITA/NLD",
+          "sectors": "TEC[26,27,28,29,301,302T309,31T33]+UTL[35,36T39,41T43]"
         },
         {
-          "id": "south_se_asia_apparel_surge",
-          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+          "id": "bgd_vnm_ind_textiles_final_demand_20pct",
+          "label": "+20% BGD/VNM/IND LGT Final-Export Demand Surge",
+          "calibration": "+20% FD_exp in BGD/VNM/IND for LGT (ISIC 10T12,13T15,16,17T18)",
+          "countries": "BGD/VNM/IND",
+          "sectors": "LGT (ISIC 10T12,13T15,16,17T18)"
         }
       ],
       "totals_usd_millions": {
         "world_gross_output": 199690648.76,
         "world_value_added": 96280536.29,
+        "world_final_demand": 96281236.72,
         "world_gross_exports": 22318719.4,
+        "world_intermediate_exports": 13416671.89,
+        "world_final_exports": 8902047.51,
         "world_dva": 18386324.87,
         "world_fva": 3932394.53,
         "world_dvx": 3932394.53
@@ -358,7 +409,8 @@
       "accounting_verification": {
         "max_raw_oecd_va_closure_rel_diff": 1.3723695428708447e-05,
         "max_vB_minus_1": 1.6653345369377348e-15,
-        "dva_plus_fva_minus_e_rel": 3.1296236959565554e-17,
+        "sector_dva_plus_fva_minus_e_rel": 3.1296236959565554e-17,
+        "country_dva_plus_fva_minus_e_rel": 4.172831594608741e-17,
         "global_fva_minus_dvx_rel": 0.0
       }
     },
@@ -366,7 +418,7 @@
       "name": "oecd_icio_2022_16x16",
       "file": "oecd_icio_2022_16x16.bin",
       "bytes": 538688,
-      "sha256": "9d8ba7778b3712e4e9e6bc73263c804d21c227d56706e379d499964f28c2af4d",
+      "sha256": "1c4e8f1023dac1934ae2db46e6ce41e1b0d716728f24412b576cf4dde47be7df",
       "N": 256,
       "C": 16,
       "S": 16,
@@ -557,26 +609,41 @@
       ],
       "shocks": [
         {
-          "id": "global_export_demand_10pct",
-          "label": "+10% Global Export Demand Surge"
+          "id": "global_final_export_demand_10pct",
+          "label": "+10% Global Cross-Border Final Demand (Final Exports)",
+          "calibration": "0.10 * FD_exp across all N country-sector nodes (excludes intermediate exports)",
+          "countries": "ALL",
+          "sectors": "ALL"
         },
         {
-          "id": "tech_supply_chain_reallocation",
-          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+          "id": "chn_electronics_final_demand_reallocation_25pct",
+          "label": "25% CHN ELC Final-Export Reallocation to USA/MEX/VNM/TWN/IND/KOR",
+          "calibration": "-25% CHN ELC (ISIC 26,27) FD_exp reallocated to USA/MEX/VNM/TWN/IND/KOR proportional to baseline peer FD_exp weights (zero net global dY)",
+          "countries": "CHN -> USA/MEX/VNM/TWN/IND/KOR",
+          "sectors": "ELC (ISIC 26,27)"
         },
         {
-          "id": "eu_green_industrial_push",
-          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+          "id": "eu4_machinery_elec_util_const_final_demand_15pct",
+          "label": "+15% DEU/FRA/ITA/NLD Machinery, Electronics & Utilities/Construction Final Exports",
+          "calibration": "+15% FD_exp in DEU/FRA/ITA/NLD across MCH[28]+ELC[26,27]+UTL[35,36T39,41T43] (note: UTL includes ISIC 41T43 construction alongside utilities 35, 36T39)",
+          "countries": "DEU/FRA/ITA/NLD",
+          "sectors": "MCH[28]+ELC[26,27]+UTL[35,36T39,41T43]"
         },
         {
-          "id": "south_se_asia_apparel_surge",
-          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+          "id": "bgd_vnm_ind_textiles_final_demand_20pct",
+          "label": "+20% BGD/VNM/IND TEX Final-Export Demand Surge",
+          "calibration": "+20% FD_exp in BGD/VNM/IND for TEX (ISIC 13T15)",
+          "countries": "BGD/VNM/IND",
+          "sectors": "TEX (ISIC 13T15)"
         }
       ],
       "totals_usd_millions": {
         "world_gross_output": 199690648.76,
         "world_value_added": 96280536.29,
+        "world_final_demand": 96281236.72,
         "world_gross_exports": 22318719.4,
+        "world_intermediate_exports": 13416671.89,
+        "world_final_exports": 8902047.51,
         "world_dva": 18332034.58,
         "world_fva": 3986684.82,
         "world_dvx": 3986684.82
@@ -584,7 +651,8 @@
       "accounting_verification": {
         "max_raw_oecd_va_closure_rel_diff": 1.3723695428867779e-05,
         "max_vB_minus_1": 2.7755575615628914e-15,
-        "dva_plus_fva_minus_e_rel": 6.259247391913113e-17,
+        "sector_dva_plus_fva_minus_e_rel": 6.259247391913113e-17,
+        "country_dva_plus_fva_minus_e_rel": 8.345663189217484e-17,
         "global_fva_minus_dvx_rel": 2.086415797304371e-17
       }
     },
@@ -592,7 +660,7 @@
       "name": "oecd_icio_2022_32x16",
       "file": "oecd_icio_2022_32x16.bin",
       "bytes": 2125888,
-      "sha256": "9484af0a5cd778bdba3240e613c21c0e7f071347dc34b5e81c908d79fc2fcbf2",
+      "sha256": "dacf7d75c327520b517de1193bdb0389c2057a5b8ba446187e15c8357687c8de",
       "N": 512,
       "C": 32,
       "S": 16,
@@ -815,26 +883,41 @@
       ],
       "shocks": [
         {
-          "id": "global_export_demand_10pct",
-          "label": "+10% Global Export Demand Surge"
+          "id": "global_final_export_demand_10pct",
+          "label": "+10% Global Cross-Border Final Demand (Final Exports)",
+          "calibration": "0.10 * FD_exp across all N country-sector nodes (excludes intermediate exports)",
+          "countries": "ALL",
+          "sectors": "ALL"
         },
         {
-          "id": "tech_supply_chain_reallocation",
-          "label": "25% China Electronics Export Reallocation to Peer Hubs"
+          "id": "chn_electronics_final_demand_reallocation_25pct",
+          "label": "25% CHN ELC Final-Export Reallocation to USA/MEX/VNM/TWN/IND/KOR",
+          "calibration": "-25% CHN ELC (ISIC 26,27) FD_exp reallocated to USA/MEX/VNM/TWN/IND/KOR proportional to baseline peer FD_exp weights (zero net global dY)",
+          "countries": "CHN -> USA/MEX/VNM/TWN/IND/KOR",
+          "sectors": "ELC (ISIC 26,27)"
         },
         {
-          "id": "eu_green_industrial_push",
-          "label": "+15% EU Industrial & Clean-Grid Demand Push"
+          "id": "eu4_machinery_elec_util_const_final_demand_15pct",
+          "label": "+15% DEU/FRA/ITA/NLD Machinery, Electronics & Utilities/Construction Final Exports",
+          "calibration": "+15% FD_exp in DEU/FRA/ITA/NLD across MCH[28]+ELC[26,27]+UTL[35,36T39,41T43] (note: UTL includes ISIC 41T43 construction alongside utilities 35, 36T39)",
+          "countries": "DEU/FRA/ITA/NLD",
+          "sectors": "MCH[28]+ELC[26,27]+UTL[35,36T39,41T43]"
         },
         {
-          "id": "south_se_asia_apparel_surge",
-          "label": "+20% South & SE Asia Textiles/Apparel Export Surge"
+          "id": "bgd_vnm_ind_textiles_final_demand_20pct",
+          "label": "+20% BGD/VNM/IND TEX Final-Export Demand Surge",
+          "calibration": "+20% FD_exp in BGD/VNM/IND for TEX (ISIC 13T15)",
+          "countries": "BGD/VNM/IND",
+          "sectors": "TEX (ISIC 13T15)"
         }
       ],
       "totals_usd_millions": {
         "world_gross_output": 199690648.76,
         "world_value_added": 96280536.29,
+        "world_final_demand": 96281236.72,
         "world_gross_exports": 25629789.43,
+        "world_intermediate_exports": 15463540.95,
+        "world_final_exports": 10166248.49,
         "world_dva": 20289451.24,
         "world_fva": 5340338.19,
         "world_dvx": 5340338.19
@@ -842,7 +925,8 @@
       "accounting_verification": {
         "max_raw_oecd_va_closure_rel_diff": 1.372369542966444e-05,
         "max_vB_minus_1": 4.440892098500626e-15,
-        "dva_plus_fva_minus_e_rel": 4.5421879928271245e-17,
+        "sector_dva_plus_fva_minus_e_rel": 4.5421879928271245e-17,
+        "country_dva_plus_fva_minus_e_rel": 5.4506255913925495e-17,
         "global_fva_minus_dvx_rel": 3.6337503942616995e-17
       }
     }

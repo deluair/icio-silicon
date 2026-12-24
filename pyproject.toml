@@ -1,11 +1,11 @@
 [project]
 name = "icio-silicon"
 version = "0.1.0"
-description = "OECD ICIO Leontief Inverse & Koopman-Wang-Wei (KWW) Global Value Chain (TiVA) Decomposition in Pure Raw ARM64 + NEON Machine Code on Apple Silicon"
+description = "OECD ICIO Leontief Inverse & TiVA-Style Value-Added in Gross Exports Decomposition in Pure Raw ARM64 + NEON Machine Code on Apple Silicon"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "MIT" }
-authors = [{ name = "Md Deluair Hossen", email = "dulal1986@gmail.com" }]
+authors = [{ name = "Md Deluair Hossen", email = "deluair@users.noreply.github.com" }]
 # Core silicon emitter uses Python stdlib ONLY (zero dependencies).
 dependencies = []
 

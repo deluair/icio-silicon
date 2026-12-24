@@ -1,16 +1,19 @@
 /*
- * Matched-algorithm C baseline for `icio-silicon`.
+ * Matched-algorithm, matched-blocking C baseline for `icio-silicon`.
  *
- * Implements the exact same algorithm and binary wire format as `dist/icio_arm64`:
+ * Implements the exact same algorithm, 4-row register blocking, 2-pair dual-accumulator
+ * FP64 dot product, and binary wire format as `dist/icio_arm64`:
  *   1. Technical coefficients M = I - A and value-added shares v = VA / X
- *   2. In-place partial-pivoting LU factorization P * M = L * U
+ *   2. In-place partial-pivoting LU factorization P * M = L * U (4-row blocked updates)
  *   3. Row-major forward (L Y = P) and backward (U B = Y) triangular solves -> B = (I - A)^{-1}
- *   4. Koopman-Wang-Wei (2014) / OECD TiVA decomposition:
- *        vB = v^T B, DVA_j, FVA_j (backward GVC), DVX_i (forward GVC), country totals
+ *   4. OECD TiVA-style Value-Added in Gross Exports decomposition:
+ *        vB = v^T B, DVA_j, FVA_j (backward GVC),
+ *        DVX_i (domestic VA embodied in foreign gross exports; forward GVC), country totals
  *   5. Multi-scenario counterfactual final-demand shock batching:
  *        dX^{(k)} = B * dY^{(k)}, dVA^{(k)}_c = sum_{i in c} v_i * dX^{(k)}_i
  *
- * Compiled with `clang -O3 -mcpu=native` (zero unfair handicaps).
+ * Compiled with `clang -O3 -mcpu=native` (same 4-row blocking & dot accumulator structure;
+ * zero algorithmic or blocking handicaps).
  */
 
 #include <fcntl.h>
@@ -45,6 +48,28 @@ static inline void row_axpy_neg(double *restrict dst, const double *restrict src
     }
 }
 
+/* 4-row blocked rank-1 update matching `icio_arm64`'s `_row_axpy_neg_4` kernel */
+static inline void row_axpy_neg_4(
+    double *restrict d0,
+    double *restrict d1,
+    double *restrict d2,
+    double *restrict d3,
+    const double *restrict src,
+    size_t n,
+    double s0,
+    double s1,
+    double s2,
+    double s3
+) {
+    for (size_t j = 0; j < n; ++j) {
+        double p = src[j];
+        d0[j] -= s0 * p;
+        d1[j] -= s1 * p;
+        d2[j] -= s2 * p;
+        d3[j] -= s3 * p;
+    }
+}
+
 static inline void row_axpy_pos(double *restrict dst, const double *restrict src, size_t n, double scale) {
     for (size_t j = 0; j < n; ++j) {
         dst[j] += scale * src[j];
@@ -57,10 +82,26 @@ static inline void row_scale(double *restrict dst, size_t n, double scale) {
     }
 }
 
+/* 2-pair (4-lane) FP64 dot product matching `icio_arm64`'s `_dot_neon` dual-accumulator layout */
 static inline double dot_vec(const double *restrict a, const double *restrict b, size_t n) {
-    double acc = 0.0;
-    for (size_t j = 0; j < n; ++j) {
-        acc += a[j] * b[j];
+    double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        acc0 = fma(a[j],     b[j],     acc0);
+        acc1 = fma(a[j + 1], b[j + 1], acc1);
+        acc2 = fma(a[j + 2], b[j + 2], acc2);
+        acc3 = fma(a[j + 3], b[j + 3], acc3);
+    }
+    double pair0 = acc0 + acc2;
+    double pair1 = acc1 + acc3;
+    if (j + 2 <= n) {
+        pair0 = fma(a[j],     b[j],     pair0);
+        pair1 = fma(a[j + 1], b[j + 1], pair1);
+        j += 2;
+    }
+    double acc = pair0 + pair1;
+    if (j < n) {
+        acc = fma(a[j], b[j], acc);
     }
     return acc;
 }
@@ -160,7 +201,7 @@ int main(int argc, char **argv) {
         mi[i] += 1.0;
     }
 
-    /* Stage 2: Partial-pivoting LU factorization P * M = L * U */
+    /* Stage 2: Partial-pivoting LU factorization P * M = L * U (4-row blocked) */
     for (size_t k = 0; k < N; ++k) {
         size_t p = k;
         double max_abs = fabs(M[k * N + k]);
@@ -185,22 +226,53 @@ int main(int argc, char **argv) {
         }
         double inv_piv = 1.0 / M[k * N + k];
         const double *rk = M + k * N;
-        for (size_t i = k + 1; i < N; ++i) {
+        size_t rem_cols = N - (k + 1);
+        size_t i = k + 1;
+        for (; i + 4 <= N; i += 4) {
+            double *r0 = M + i * N;
+            double *r1 = r0 + N;
+            double *r2 = r1 + N;
+            double *r3 = r2 + N;
+            double f0 = r0[k] * inv_piv;
+            double f1 = r1[k] * inv_piv;
+            double f2 = r2[k] * inv_piv;
+            double f3 = r3[k] * inv_piv;
+            r0[k] = f0;
+            r1[k] = f1;
+            r2[k] = f2;
+            r3[k] = f3;
+            row_axpy_neg_4(
+                r0 + k + 1, r1 + k + 1, r2 + k + 1, r3 + k + 1,
+                rk + k + 1, rem_cols, f0, f1, f2, f3
+            );
+        }
+        for (; i < N; ++i) {
             double *ri = M + i * N;
             double factor = ri[k] * inv_piv;
             ri[k] = factor;
-            row_axpy_neg(ri + k + 1, rk + k + 1, N - (k + 1), factor);
+            row_axpy_neg(ri + k + 1, rk + k + 1, rem_cols, factor);
         }
     }
 
-    /* Stage 3: Solve L Y = P and U B = Y for B = (I - A)^{-1} */
+    /* Stage 3: Solve L Y = P and U B = Y for B = (I - A)^{-1} (4-row blocked) */
     for (size_t r = 0; r < N; ++r) {
         B[r * N + piv[r]] = 1.0;
     }
     /* Forward substitution L Y = P */
     for (size_t k = 0; k < N; ++k) {
         const double *bk = B + k * N;
-        for (size_t i = k + 1; i < N; ++i) {
+        size_t i = k + 1;
+        for (; i + 4 <= N; i += 4) {
+            double l0 = M[i * N + k];
+            double l1 = M[(i + 1) * N + k];
+            double l2 = M[(i + 2) * N + k];
+            double l3 = M[(i + 3) * N + k];
+            row_axpy_neg_4(
+                B + i * N, B + (i + 1) * N, B + (i + 2) * N, B + (i + 3) * N,
+                bk, N, l0, l1, l2, l3
+            );
+        }
+        for (; i < N; ++i) {
             double lik = M[i * N + k];
             row_axpy_neg(B + i * N, bk, N, lik);
         }
@@ -211,13 +283,24 @@ int main(int argc, char **argv) {
         double inv_ukk = 1.0 / M[k * N + k];
         double *bk = B + k * N;
         row_scale(bk, N, inv_ukk);
-        for (size_t i = 0; i < k; ++i) {
+        size_t i = 0;
+        for (; i + 4 <= k; i += 4) {
+            double u0 = M[i * N + k];
+            double u1 = M[(i + 1) * N + k];
+            double u2 = M[(i + 2) * N + k];
+            double u3 = M[(i + 3) * N + k];
+            row_axpy_neg_4(
+                B + i * N, B + (i + 1) * N, B + (i + 2) * N, B + (i + 3) * N,
+                bk, N, u0, u1, u2, u3
+            );
+        }
+        for (; i < k; ++i) {
             double uik = M[i * N + k];
             row_axpy_neg(B + i * N, bk, N, uik);
         }
     }
 
-    /* Stage 4: TiVA / KWW GVC Decomposition & Accounting Identity */
+    /* Stage 4: OECD TiVA-Style Value-Added in Gross Exports & Accounting Identity */
     for (size_t ci = 0; ci < C; ++ci) {
         size_t lo = ci * S;
         size_t hi = lo + S;

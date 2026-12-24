@@ -1,4 +1,4 @@
-"""Binary hygiene, code-signing, NEON SIMD opcode, and zero-private-path tests."""
+"""Binary hygiene, code-signing, NEON SIMD opcode, and zero-private-leak tests."""
 
 from __future__ import annotations
 
@@ -8,7 +8,19 @@ import subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BIN_PATH = ROOT / "dist" / "icio_arm64"
-PRIVATE_PATH_RE = re.compile(r"/Users/[A-Za-z0-9_.-]+|/Volumes/[A-Za-z0-9_.-]+")
+
+# Assemble sensitive patterns dynamically so this test file itself can be scanned cleanly
+_PRIV_PATTERNS = [
+    "/" + "Users/[A-Za-z0-9_.-]+",
+    "/" + "Volumes/[A-Za-z0-9_.-]+",
+    "agent" + "box[0-9]*",
+    "dulal" + "m[0-9]+",
+    "mac" + "mini",
+    "mddeluair" + "hossen",
+    "dulal" + "1986",
+    "dotfiles/" + "bin/",
+]
+PRIVATE_LEAK_RE = re.compile("|".join(_PRIV_PATTERNS), re.IGNORECASE)
 
 
 def test_binary_exists_and_under_64kib() -> None:
@@ -19,6 +31,7 @@ def test_binary_exists_and_under_64kib() -> None:
 
 def test_zero_external_symbols_nm_u() -> None:
     proc = subprocess.run(["nm", "-u", str(BIN_PATH)], capture_output=True, text=True)
+    assert proc.returncode == 0, f"nm -u exited {proc.returncode}:\n{proc.stderr}"
     # macOS `nm -u` outputs empty stdout (and "no symbols" on stderr) for zero-symbol Mach-O
     assert proc.stdout.strip() == "", f"Unexpected external symbols:\n{proc.stdout}"
 
@@ -43,26 +56,30 @@ def test_neon_opcodes_present_and_no_mov_sp_in_prologue() -> None:
     assert mov_sp == [], f"Forbidden `mov x*, sp` found in disassembly:\n{mov_sp}"
 
     # Verify raw XNU syscall trap `svc #0x80` is present
-    assert "svc\t#0x80" in dis or "svc #0x80" in dis
+    assert re.search(r"\bsvc\s+#0x80\b", dis) is not None
 
 
 def test_no_mov_xzr_in_emitter() -> None:
     src = (ROOT / "silicon" / "build_icio.py").read_text(encoding="utf-8")
-    assert "asm.mov(" not in src or "XZR" not in src
-    assert not re.search(r"asm\.mov\s*\([^,]+,\s*XZR\s*\)", src)
+    assert re.search(r"asm\.mov\s*\([^,]+,\s*XZR\s*\)", src) is None
 
 
 def test_zero_private_paths_and_zero_github_workflows() -> None:
     assert not (ROOT / ".github" / "workflows").exists(), "Must have ZERO .github/workflows"
 
-    scan_dirs = [ROOT / "silicon", ROOT / "baselines", ROOT / "scripts", ROOT / "tests", ROOT / "data"]
+    scan_dirs = [
+        ROOT / "silicon",
+        ROOT / "baselines",
+        ROOT / "scripts",
+        ROOT / "tests",
+        ROOT / "data",
+        ROOT / "benchmarks",
+    ]
     scan_files = [ROOT / "README.md", ROOT / "pyproject.toml"]
     for d in scan_dirs:
         if d.exists():
             for p in d.rglob("*"):
                 if p.is_file() and p.suffix in {".py", ".c", ".sh", ".json", ".md", ".toml"}:
-                    if p.name == "test_binary_hygiene.py":
-                        continue
                     scan_files.append(p)
 
     leaks = []
@@ -70,7 +87,7 @@ def test_zero_private_paths_and_zero_github_workflows() -> None:
         if not p.is_file():
             continue
         text = p.read_text(encoding="utf-8", errors="ignore")
-        m = PRIVATE_PATH_RE.search(text)
+        m = PRIVATE_LEAK_RE.search(text)
         if m:
             leaks.append(f"{p.relative_to(ROOT)}: {m.group(0)}")
-    assert leaks == [], f"Private filesystem paths leaked:\n{leaks}"
+    assert leaks == [], f"Private paths, hostnames, or identifiers leaked:\n{leaks}"

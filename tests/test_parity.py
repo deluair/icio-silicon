@@ -51,7 +51,7 @@ def test_real_oecd_icio_parity_and_identities(ds_name: str, tmp_path: pathlib.Pa
         and abs(arm["max_identity_err"] - vb_err) < 1e-15
     )
 
-    # 3) KWW / TiVA identities: DVA + FVA == E (sector & country) AND global sum(FVA) == sum(DVX)
+    # 3) OECD TiVA-style identities: DVA + FVA == E (sector & country) AND global sum(FVA) == sum(DVX)
     global_e = float(arm["c_E"].sum())
     sec_dva_fva_rel = float(np.max(np.abs(arm["DVA"] + arm["FVA"] - raw["E"]))) / global_e
     ctry_dva_fva_rel = float(np.max(np.abs(arm["c_DVA"] + arm["c_FVA"] - arm["c_E"]))) / global_e
@@ -108,6 +108,59 @@ def test_odd_dimension_and_zero_shocks_edge_cases(tmp_path: pathlib.Path) -> Non
     subprocess.run([str(ARM_BIN), str(inp_b), str(out_b)], check=True)
     arm_b = read_output_bin(out_b)
     assert arm_b["K"] == 0 and arm_b["max_identity_err"] < 1e-12
+
+
+def test_partial_pivoting_row_exchanges(tmp_path: pathlib.Path) -> None:
+    """Force genuine partial-pivoting row exchanges in LU (P != I) and verify < 1e-12 parity."""
+    from scipy import linalg as sp_linalg
+
+    c_piv, s_piv = 4, 3
+    n_piv = c_piv * s_piv
+    rng = np.random.default_rng(20260407)
+
+    # Construct a well-conditioned non-diagonally-dominant M = I - A that requires multiple
+    # partial-pivoting row exchanges: set Z[i, i] near X[i] so diagonal M[i, i] is tiny,
+    # while permuted off-diagonal entries are large and negative (valid non-negative Z).
+    # We keep row/col structure non-singular with moderate condition number and exact VA closure.
+    x = np.full(n_piv, 1000.0, dtype=np.float64)
+    z = rng.uniform(5.0, 20.0, size=(n_piv, n_piv))
+    # Permute columns of dominant weights so off-diagonal |M[p(k), k]| >> |M[k, k]|
+    perm = np.roll(np.arange(n_piv), 1)
+    for k in range(n_piv):
+        z[k, k] = 985.0  # M[k, k] = 1 - 0.985 = 0.015 (small diagonal)
+        z[perm[k], k] = 450.0  # M[perm[k], k] = -0.450 (30x larger pivot candidate!)
+    va = x - z.sum(axis=0)
+    e = rng.uniform(50.0, 200.0, size=n_piv)
+    dy = rng.normal(0.0, 25.0, size=(2, n_piv))
+
+    a = z / x[np.newaxis, :]
+    m = np.eye(n_piv) - a
+    p_mat, _, _ = sp_linalg.lu(m)
+    displaced_rows = int(np.sum(np.diag(p_mat) == 0.0))
+    assert displaced_rows >= 4, f"Expected >=4 pivoted rows, got {displaced_rows}"
+    assert np.linalg.cond(m) < 1e3
+
+    inp = tmp_path / "pivoting_12.bin"
+    arm_out_p = tmp_path / "pivoting_12_arm.out.bin"
+    c_out_p = tmp_path / "pivoting_12_c.out.bin"
+    write_input_bin(inp, c=c_piv, s=s_piv, z=z, x=x, va=va, e=e, dy=dy)
+
+    subprocess.run([str(ARM_BIN), str(inp), str(arm_out_p)], check=True)
+    subprocess.run([str(C_BIN), str(inp), str(c_out_p)], check=True)
+
+    arm = read_output_bin(arm_out_p)
+    cb = read_output_bin(c_out_p)
+    sp = solve_icio_numpy(read_input_bin(inp), use_scipy_inv=True)
+
+    b_err_sp = float(np.max(np.abs(arm["B"] - sp["B"])))
+    b_err_c = float(np.max(np.abs(arm["B"] - cb["B"])))
+    assert b_err_sp < 1e-12, f"Pivoting ARM64 vs SciPy B error: {b_err_sp}"
+    assert b_err_c < 1e-12, f"Pivoting ARM64 vs C B error: {b_err_c}"
+    assert arm["max_identity_err"] < 1e-12
+    for key in ("DVA", "FVA", "DVX", "dX", "dVA"):
+        scale = max(1.0, float(np.max(np.abs(sp[key]))))
+        assert float(np.max(np.abs(arm[key] - sp[key]))) / scale < 1e-12
+        assert float(np.max(np.abs(arm[key] - cb[key]))) / scale < 1e-12
 
 
 def test_cli_error_handling(tmp_path: pathlib.Path) -> None:

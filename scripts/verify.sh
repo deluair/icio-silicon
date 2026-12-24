@@ -9,15 +9,15 @@ if [[ ! -x "$PY" ]]; then
   PY="$(command -v python3)"
 fi
 
-echo "=== [Gate 1/6] Build raw ARM64 NEON binary (stdlib-only) & matched C -O3 baseline ==="
+echo "=== [Gate 1/6] Build raw ARM64 NEON binary (stdlib-only) & matched 4-row blocked C -O3 baseline ==="
 python3 silicon/build_icio.py
 mkdir -p build
 clang -O3 -mcpu=native baselines/c/icio_c.c -o build/icio_c -lm
 
-echo "=== [Gate 2/6] Binary hygiene, codesign, zero external symbols, NEON opcodes, zero private paths ==="
+echo "=== [Gate 2/6] Binary hygiene, codesign, zero external symbols, NEON opcodes, zero private leaks ==="
 "$PY" -m pytest -q tests/test_binary_hygiene.py
 
-echo "=== [Gate 3/6] Class-A FP64 Leontief inverse, v^T B = 1, KWW/TiVA & shock parity ==="
+echo "=== [Gate 3/6] Class-A FP64 Leontief inverse, LU pivoting, v^T B = 1, TiVA & shock parity ==="
 "$PY" -m pytest -q tests/test_parity.py
 
 echo "=== [Gate 4/6] Data manifest & SHA-256 receipt integrity ==="
@@ -36,8 +36,11 @@ if [[ -x "$ROOT/.venv/bin/ruff" ]]; then
   "$ROOT/.venv/bin/ruff" check silicon baselines scripts tests
 elif command -v ruff >/dev/null 2>&1; then
   ruff check silicon baselines scripts tests
+elif command -v uvx >/dev/null 2>&1; then
+  uvx ruff check silicon baselines scripts tests
 else
-  echo "SKIP: ruff not installed"
+  echo "FAIL: ruff is required for Gate 5 (install ruff or uvx)"
+  exit 1
 fi
 
 echo "=== [Gate 6/6] Local CI & zero hosted-workflow guard ==="
@@ -45,8 +48,8 @@ if [[ -d "$ROOT/.github/workflows" ]]; then
   echo "FAIL: .github/workflows must not exist (local CI policy)"
   exit 1
 fi
-if [[ -x "$HOME/dotfiles/bin/gh-actions-cost-guard" ]]; then
-  "$HOME/dotfiles/bin/gh-actions-cost-guard" "$ROOT"
+if command -v gh-actions-cost-guard >/dev/null 2>&1; then
+  gh-actions-cost-guard "$ROOT"
 else
   echo "BILLABLE: none (zero .github/workflows)"
 fi

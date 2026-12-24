@@ -7,8 +7,9 @@ Implements:
   1. Technical coefficients M = I - A and value-added coefficients v = VA / X
   2. Partial-pivoting LU factorization P * M = L * U (4-wide NEON fmls.2d inner loops)
   3. Row-major forward (L Y = P) and backward (U B = Y) solves -> B = (I - A)^{-1}
-  4. Koopman-Wang-Wei (2014) / OECD TiVA Global Value Chain decomposition:
-       vB = v^T B (identity check), DVA, FVA (backward GVC), DVX (forward GVC),
+  4. OECD TiVA-style Value-Added in Gross Exports decomposition:
+       vB = v^T B (identity check), DVA, FVA (backward GVC),
+       DVX (domestic VA embodied in foreign gross exports; forward GVC),
        country totals (c_E, c_DVA, c_FVA, c_DVX)
   5. Multi-scenario counterfactual final-demand shock batching:
        dX^{(k)} = B * dY^{(k)}, dVA^{(k)}_c = sum_{i in c} v_i * dX^{(k)}_i
@@ -444,7 +445,7 @@ def build_icio_binary(out_path: pathlib.Path | None = None) -> dict:
     asm.lsl_imm(7, 21, 2)  # 4*N
     asm.add(6, 6, 7)
     asm.lsl_imm(6, 6, 3)   # bytes = (N*N + 4*N) * 8
-    emit_mmap_anon(asm, 6, 25)  # x25 = ws_base
+    emit_mmap_anon(asm, 6, 25, err_code=6)  # x25 = ws_base
     asm.str(25, SP, ST_WS_BASE)
     asm.str(25, SP, ST_M_PTR)
     asm.mul(6, 21, 21)
@@ -471,7 +472,7 @@ def build_icio_binary(out_path: pathlib.Path | None = None) -> dict:
     asm.lsl_imm(6, 6, 3)
     asm.add_imm(6, 6, HEADER_BYTES)
     asm.str(6, SP, ST_OUT_BYTES)
-    emit_mmap_anon(asm, 6, 26)  # x26 = out_base
+    emit_mmap_anon(asm, 6, 26, err_code=6)  # x26 = out_base
     asm.str(26, SP, ST_OUT_BASE)
 
     # Compute output array pointers
@@ -845,7 +846,7 @@ def build_icio_binary(out_path: pathlib.Path | None = None) -> dict:
     asm.label("_bwd_done")
 
     # =========================================================================
-    # STAGE 4: TiVA / KWW GVC Decomposition & Exact v^T B = 1 Identity Check
+    # STAGE 4: OECD TiVA-Style Value-Added in Exports & v^T B = 1 Identity Check
     # =========================================================================
     # Reload key dimensions: x21 = N, x22 = C, x23 = S, x20 = stride
     asm.ldr(22, SP, ST_C)

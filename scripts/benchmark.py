@@ -1,11 +1,15 @@
-"""Fair, matched-algorithm benchmark & editorial figure generator for `icio-silicon`.
+"""Fair, matched-algorithm, interleaved benchmark & editorial figure generator for `icio-silicon`.
 
 Measures BOTH compute-only timing and end-to-end CLI latency across all 4 real
 OECD ICIO 2025 (2022 benchmark year) datasets (N = 64, 128, 256, 512):
-  1. `dist/icio_arm64`   — Raw ARM64 + 128-bit NEON FP64 machine code (16.6 KiB, 0 libc/libm)
-  2. `build/icio_c`      — Matched-algorithm C baseline (`clang -O3 -mcpu=native`)
-  3. `NumPy / Accelerate` — `numpy.linalg.solve` (Apple Accelerate BLAS/LAPACK + AMX/SME2)
+  1. `dist/icio_arm64`    — Raw ARM64 + 128-bit NEON FP64 machine code (16.24 KiB, 0 external calls)
+  2. `build/icio_c`       — Matched 4-row blocked C baseline (`clang -O3 -mcpu=native`)
+  3. `NumPy / Accelerate` — `numpy.linalg.solve` (Apple Accelerate BLAS/LAPACK, zero SciPy import)
   4. `SciPy / Accelerate` — `scipy.linalg.inv` parity oracle
+
+All three engines run the EXACT same CLI contract (`<input.bin> <output.out.bin>`),
+equal repetition counts (15 reps for N <= 256, 9 reps for N = 512), and interleaved
+execution order across engines to eliminate thermal/frequency drift bias.
 
 Outputs:
   - `benchmarks/results.json`
@@ -43,69 +47,122 @@ DATASETS = [
 ]
 
 
-def _run_subprocess_bench(cmd: list[str], out_path: pathlib.Path, reps: int, warmup: int = 3) -> dict:
-    for _ in range(warmup):
-        subprocess.run(cmd, check=True)
-    wall_ms: list[float] = []
-    comp_ms: list[float] = []
-    last_out = None
-    for _ in range(reps):
-        t0 = time.perf_counter()
-        subprocess.run(cmd, check=True)
-        t1 = time.perf_counter()
-        last_out = read_output_bin(out_path)
-        wall_ms.append((t1 - t0) * 1000.0)
-        comp_ms.append(float(last_out["compute_ms"]))
+def _stats(vals: list[float]) -> dict[str, float]:
+    arr = np.asarray(vals, dtype=np.float64)
     return {
-        "compute_ms_median": float(np.median(comp_ms)),
-        "compute_ms_min": float(np.min(comp_ms)),
-        "e2e_ms_median": float(np.median(wall_ms)),
-        "e2e_ms_min": float(np.min(wall_ms)),
-        "output": last_out,
+        "median": float(np.median(arr)),
+        "min": float(np.min(arr)),
+        "p25": float(np.percentile(arr, 25)),
+        "p75": float(np.percentile(arr, 75)),
     }
 
 
-def _run_numpy_bench(inp_path: pathlib.Path, reps: int, warmup: int = 3) -> dict:
-    data = read_input_bin(inp_path)
-    for _ in range(warmup):
-        solve_icio_numpy(data, use_scipy_inv=False)
-    comp_ms: list[float] = []
-    last_out = None
-    for _ in range(reps):
-        last_out = solve_icio_numpy(data, use_scipy_inv=False)
-        comp_ms.append(float(last_out["compute_ms"]))
+def _run_interleaved_bench(
+    arm_bin: pathlib.Path,
+    c_bin: pathlib.Path,
+    inp_path: pathlib.Path,
+    tmp: pathlib.Path,
+    ds_name: str,
+    reps: int,
+    warmup: int = 3,
+) -> tuple[dict, dict, dict]:
+    arm_out = tmp / f"{ds_name}_arm.out.bin"
+    c_out = tmp / f"{ds_name}_c.out.bin"
+    np_out = tmp / f"{ds_name}_np.out.bin"
 
-    # Honest end-to-end fresh Python interpreter CLI invocation latency
-    py_exe = sys.executable
-    snippet = (
-        "import pathlib, sys; "
-        f"sys.path.insert(0, {str(ROOT)!r}); "
-        "from baselines.python.icio_oracle import solve_file; "
-        f"r = solve_file(pathlib.Path({str(inp_path)!r}), use_scipy_inv=False); "
-        "assert r['max_identity_err'] < 1e-12"
+    arm_cmd = [str(arm_bin), str(inp_path), str(arm_out)]
+    c_cmd = [str(c_bin), str(inp_path), str(c_out)]
+    np_cmd = [sys.executable, "-m", "baselines.python.icio_oracle", str(inp_path), str(np_out)]
+    env_cwd = str(ROOT)
+
+    # Preload input in memory for NumPy compute-only timing (matches in-binary timer excluding I/O)
+    in_data = read_input_bin(inp_path)
+
+    # Equal warm-up across all three engines
+    for _ in range(warmup):
+        subprocess.run(arm_cmd, check=True, cwd=env_cwd)
+        subprocess.run(c_cmd, check=True, cwd=env_cwd)
+        subprocess.run(np_cmd, check=True, cwd=env_cwd)
+        solve_icio_numpy(in_data, use_scipy_inv=False)
+
+    arm_comp: list[float] = []
+    arm_e2e: list[float] = []
+    c_comp: list[float] = []
+    c_e2e: list[float] = []
+    np_comp: list[float] = []
+    np_e2e: list[float] = []
+
+    last_arm = None
+    last_c = None
+    last_np = None
+
+    # Interleaved repetitions with rotating engine order to remove ordering/thermal bias
+    engines = ("arm", "c", "np")
+    for rep in range(reps):
+        order = engines[rep % 3 :] + engines[: rep % 3]
+        for eng in order:
+            if eng == "arm":
+                t0 = time.perf_counter()
+                subprocess.run(arm_cmd, check=True, cwd=env_cwd)
+                t1 = time.perf_counter()
+                last_arm = read_output_bin(arm_out)
+                arm_e2e.append((t1 - t0) * 1000.0)
+                arm_comp.append(float(last_arm["compute_ms"]))
+            elif eng == "c":
+                t0 = time.perf_counter()
+                subprocess.run(c_cmd, check=True, cwd=env_cwd)
+                t1 = time.perf_counter()
+                last_c = read_output_bin(c_out)
+                c_e2e.append((t1 - t0) * 1000.0)
+                c_comp.append(float(last_c["compute_ms"]))
+            else:
+                # Warm in-process compute-only timing
+                last_np = solve_icio_numpy(in_data, use_scipy_inv=False)
+                np_comp.append(float(last_np["compute_ms"]))
+                # Full fresh-process CLI E2E timing (read .bin + solve + write .out.bin, zero SciPy)
+                t0 = time.perf_counter()
+                subprocess.run(np_cmd, check=True, cwd=env_cwd)
+                t1 = time.perf_counter()
+                np_e2e.append((t1 - t0) * 1000.0)
+
+    def _pack(comp: list[float], e2e: list[float], out_obj: dict) -> dict:
+        cs = _stats(comp)
+        es = _stats(e2e)
+        return {
+            "compute_ms_median": cs["median"],
+            "compute_ms_min": cs["min"],
+            "compute_ms_p25": cs["p25"],
+            "compute_ms_p75": cs["p75"],
+            "e2e_ms_median": es["median"],
+            "e2e_ms_min": es["min"],
+            "e2e_ms_p25": es["p25"],
+            "e2e_ms_p75": es["p75"],
+            "output": out_obj,
+        }
+
+    return (
+        _pack(arm_comp, arm_e2e, last_arm),
+        _pack(c_comp, c_e2e, last_c),
+        _pack(np_comp, np_e2e, last_np),
     )
-    subprocess.run([py_exe, "-c", snippet], check=True)  # 1 warm-up for filesystem cache
-    e2e_ms: list[float] = []
-    for _ in range(5):
-        t0 = time.perf_counter()
-        subprocess.run([py_exe, "-c", snippet], check=True)
-        t1 = time.perf_counter()
-        e2e_ms.append((t1 - t0) * 1000.0)
-
-    return {
-        "compute_ms_median": float(np.median(comp_ms)),
-        "compute_ms_min": float(np.min(comp_ms)),
-        "e2e_ms_median": float(np.median(e2e_ms)),
-        "e2e_ms_min": float(np.min(e2e_ms)),
-        "output": last_out,
-    }
 
 
 def _get_hw_info() -> dict[str, str]:
     cpu = subprocess.check_output(["sysctl", "-n", "machdep.cpu.brand_string"], text=True).strip()
     macos = platform.mac_ver()[0]
     clang_v = subprocess.check_output(["clang", "--version"], text=True).splitlines()[0].strip()
-    return {"cpu": cpu, "macos": macos, "clang": clang_v, "python": platform.python_version()}
+    cfg = np.show_config(mode="dicts")
+    blas_name = str(cfg.get("Build Dependencies", {}).get("blas", {}).get("name", "unknown"))
+    lapack_name = str(cfg.get("Build Dependencies", {}).get("lapack", {}).get("name", "unknown"))
+    return {
+        "cpu": cpu,
+        "macos": macos,
+        "clang": clang_v,
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "numpy_blas": blas_name,
+        "numpy_lapack": lapack_name,
+    }
 
 
 def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
@@ -119,11 +176,11 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
         "ytick.color": "#334155",
     })
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.6), dpi=220)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(14.0, 5.8), dpi=220)
     fig.patch.set_facecolor("#FFFFFF")
 
     # -------------------------------------------------------------------------
-    # LEFT PANEL: Real OECD ICIO 2025 (2022) GVC Participation (FVA% vs DVX%)
+    # LEFT PANEL: Real OECD ICIO 2025 (2022) TiVA-Style GVC Positioning (FVA% vs DVX%)
     # -------------------------------------------------------------------------
     gvc_rows = [r for r in results["primary_gvc_economies"] if r["iso"] != "ROW"]
     fva = np.array([r["fva_pct"] for r in gvc_rows])
@@ -131,14 +188,12 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     exp_b = np.array([r["gross_exports_usd_b"] for r in gvc_rows])
     isos = [r["iso"] for r in gvc_rows]
 
-    # Bubble area scaled by gross exports ($B)
     sizes = 55.0 + 420.0 * (exp_b / exp_b.max()) ** 0.75
     colors = ["#0284C7" if f >= d else "#D97706" for f, d in zip(fva, dvx)]
 
     ax1.set_facecolor("#F8FAFC")
     ax1.grid(True, linestyle="--", linewidth=0.6, alpha=0.45, color="#94A3B8", zorder=0)
 
-    # 45-degree balanced GVC position reference line (FVA% == DVX%)
     diag = np.linspace(0, 26, 50)
     ax1.plot(diag, diag, linestyle=":", linewidth=1.2, color="#64748B", zorder=1)
     ax1.text(
@@ -155,7 +210,6 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
         edgecolors="#0F172A", linewidths=0.9, zorder=3,
     )
 
-    # Carefully placed non-overlapping annotations with subtle leader lines where clustered
     offsets = {
         "USA": (2.2, 0.9),
         "CHN": (-4.8, 1.8),
@@ -196,25 +250,25 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     ax1.set_ylim(3.5, 25.5)
     ax1.set_xlabel(
         "Backward GVC Participation: Foreign VA in Exports, FVA (%)",
-        fontsize=9.8, fontweight="bold",
+        fontsize=9.6, fontweight="bold",
     )
     ax1.set_ylabel(
-        "Forward GVC Participation: Indirect Domestic VA, DVX (%)",
-        fontsize=9.8, fontweight="bold",
+        "Forward GVC: Domestic VA in Foreign Exports, DVX (%)",
+        fontsize=9.6, fontweight="bold",
     )
     ax1.set_title(
-        "OECD ICIO 2025 (Year 2022, N=256): Global Value Chain Positioning",
-        fontsize=10.8, fontweight="bold", pad=10, color="#0F172A",
+        "OECD ICIO 2025 (Year 2022, N=256): TiVA-Style GVC Positioning",
+        fontsize=10.6, fontweight="bold", pad=10, color="#0F172A",
     )
     ax1.text(
         0.02, 0.03,
-        "Bubble area ~ Gross Exports ($B) | Exact identity max|v'B - 1| = "
-        f"{results['primary_max_identity_err']:.2e}",
-        transform=ax1.transAxes, fontsize=7.6, color="#475569",
+        "15 named economies (ROW omitted from scatter) | Bubble ~ Gross Exports ($B) | "
+        f"max|v'B - 1| = {results['primary_max_identity_err']:.2e}",
+        transform=ax1.transAxes, fontsize=7.2, color="#475569",
     )
 
     # -------------------------------------------------------------------------
-    # RIGHT PANEL: Compute-Only & End-to-End Scaling (ARM64 NEON vs C -O3 vs NumPy)
+    # RIGHT PANEL: Compute-Only & End-to-End Scaling (ARM64 vs 4-Row C vs NumPy)
     # -------------------------------------------------------------------------
     rows = results["benchmarks"]
     ns = np.array([r["N"] for r in rows], dtype=float)
@@ -223,30 +277,37 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     np_comp = np.array([r["numpy_accelerate"]["compute_ms_median"] for r in rows])
 
     arm_e2e = np.array([r["arm64"]["e2e_ms_median"] for r in rows])
+    c_e2e = np.array([r["c_o3"]["e2e_ms_median"] for r in rows])
     np_e2e = np.array([r["numpy_accelerate"]["e2e_ms_median"] for r in rows])
+
+    bin_kib = results["binary_bytes"] / 1024.0
 
     ax2.set_facecolor("#F8FAFC")
     ax2.grid(True, which="both", linestyle="--", linewidth=0.55, alpha=0.45, color="#94A3B8", zorder=0)
 
     ax2.loglog(
         ns, arm_comp, marker="o", linewidth=2.4, markersize=7,
-        color="#059669", label="ARM64 NEON (compute-only, 16.6 KiB)", zorder=4,
+        color="#059669", label=f"ARM64 NEON compute ({bin_kib:.2f} KiB)", zorder=4,
     )
     ax2.loglog(
         ns, c_comp, marker="s", linewidth=2.0, markersize=6, linestyle="--",
-        color="#2563EB", label="C -O3 -mcpu=native (compute-only, matched)", zorder=3,
+        color="#2563EB", label="C -O3 compute (matched 4-row blocked)", zorder=3,
     )
     ax2.loglog(
         ns, np_comp, marker="^", linewidth=2.1, markersize=6.5,
-        color="#DC2626", label="NumPy / Accelerate BLAS (compute-only, AMX)", zorder=3,
+        color="#DC2626", label="NumPy / Accelerate BLAS compute", zorder=3,
     )
     ax2.loglog(
         ns, arm_e2e, marker="o", linewidth=1.4, markersize=5, linestyle=":",
-        color="#047857", alpha=0.85, label="ARM64 NEON (end-to-end CLI)", zorder=2,
+        color="#047857", alpha=0.9, label="ARM64 NEON end-to-end CLI", zorder=2,
+    )
+    ax2.loglog(
+        ns, c_e2e, marker="s", linewidth=1.4, markersize=4.8, linestyle="-.",
+        color="#1D4ED8", alpha=0.85, label="C -O3 end-to-end CLI (4-row blocked)", zorder=2,
     )
     ax2.loglog(
         ns, np_e2e, marker="^", linewidth=1.4, markersize=5, linestyle=":",
-        color="#991B1B", alpha=0.85, label="NumPy / Accelerate (end-to-end CLI)", zorder=2,
+        color="#991B1B", alpha=0.9, label="NumPy / Accelerate end-to-end CLI", zorder=2,
     )
 
     ax2.set_xticks(ns)
@@ -254,30 +315,33 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     ax2.xaxis.set_minor_formatter(plt.NullFormatter())
     ax2.set_xlabel(
         "ICIO System Dimension N = Countries x Sectors (log scale)",
-        fontsize=9.8, fontweight="bold",
+        fontsize=9.6, fontweight="bold",
     )
-    ax2.set_ylabel("Median Latency, ms (log scale — lower is faster)", fontsize=9.8, fontweight="bold")
+    ax2.set_ylabel("Median Latency, ms (log scale — lower is faster)", fontsize=9.6, fontweight="bold")
     ax2.set_title(
-        f"Apple Silicon ({results['hardware']['cpu']}): Compute & CLI Latency Scaling",
-        fontsize=10.8, fontweight="bold", pad=10, color="#0F172A",
+        f"Apple Silicon ({results['hardware']['cpu']}): Interleaved Compute & E2E CLI Scaling",
+        fontsize=10.6, fontweight="bold", pad=10, color="#0F172A",
     )
-    ax2.set_ylim(0.025, 1100.0)
-    ax2.legend(loc="upper left", fontsize=7.5, framealpha=0.96, edgecolor="#CBD5E1", ncol=1)
+    ax2.set_ylim(0.025, 1600.0)
+    ax2.legend(loc="upper left", fontsize=7.2, framealpha=0.96, edgecolor="#CBD5E1", ncol=1)
 
-    # Annotate crossover honestly in open lower-right whitespace
-    ax2.annotate(
-        "Accelerate AMX / BLAS-3\nwins compute at N >= 128",
-        xy=(256, np_comp[2]),
-        xytext=(190, 0.065),
-        fontsize=8.0,
-        color="#991B1B",
-        fontweight="bold",
-        arrowprops={"arrowstyle": "->", "color": "#991B1B", "lw": 1.1},
-    )
+    # Dynamically compute first N where Accelerate BLAS-3 beats ARM64 NEON compute
+    crossover_idx = next((i for i in range(len(ns)) if np_comp[i] < arm_comp[i]), None)
+    if crossover_idx is not None:
+        cross_n = int(ns[crossover_idx])
+        ax2.annotate(
+            f"Accelerate BLAS-3\nwins compute at N >= {cross_n}",
+            xy=(cross_n, np_comp[crossover_idx]),
+            xytext=(180, 0.065),
+            fontsize=8.0,
+            color="#991B1B",
+            fontweight="bold",
+            arrowprops={"arrowstyle": "->", "color": "#991B1B", "lw": 1.1},
+        )
 
     fig.suptitle(
-        "icio-silicon: OECD ICIO Leontief Inverse & KWW/TiVA Decomposition in Raw ARM64 NEON",
-        fontsize=12.4, fontweight="bold", color="#0F172A", y=0.99,
+        "icio-silicon: OECD ICIO Leontief Inverse & TiVA Value-Added in Gross Exports (Raw ARM64 NEON)",
+        fontsize=12.0, fontweight="bold", color="#0F172A", y=0.99,
     )
     fig.tight_layout(rect=[0, 0, 1, 0.95])
     out_png.parent.mkdir(parents=True, exist_ok=True)
@@ -303,14 +367,13 @@ def main() -> int:
         tmp = pathlib.Path(tmpdir)
         for ds_name, label in DATASETS:
             inp_path = ROOT / "data" / f"{ds_name}.bin"
-            arm_out = tmp / f"{ds_name}_arm.out.bin"
-            c_out = tmp / f"{ds_name}_c.out.bin"
             reps = 15 if "32x16" not in ds_name else 9
 
-            arm_res = _run_subprocess_bench([str(arm_bin), str(inp_path), str(arm_out)], arm_out, reps=reps)
-            c_res = _run_subprocess_bench([str(c_bin), str(inp_path), str(c_out)], c_out, reps=reps)
-            np_res = _run_numpy_bench(inp_path, reps=reps)
+            arm_res, c_res, np_res = _run_interleaved_bench(
+                arm_bin, c_bin, inp_path, tmp, ds_name, reps=reps, warmup=3
+            )
             sp_out = solve_file(inp_path, use_scipy_inv=True)
+            in_raw = read_input_bin(inp_path)
 
             arm_o = arm_res["output"]
             c_o = c_res["output"]
@@ -319,15 +382,23 @@ def main() -> int:
             max_b_err_sp = float(np.max(np.abs(arm_o["B"] - sp_out["B"])))
             max_b_err_np = float(np.max(np.abs(arm_o["B"] - np_o["B"])))
             max_b_err_c = float(np.max(np.abs(arm_o["B"] - c_o["B"])))
+
+            all_keys = ("B", "v", "vB", "DVA", "FVA", "DVX", "c_E", "c_DVA", "c_FVA", "c_DVX", "dX", "dVA")
+            max_all_err_c = max(float(np.max(np.abs(arm_o[k] - c_o[k]))) for k in all_keys)
+            diff_count_all_c = sum(int(np.sum(arm_o[k] != c_o[k])) for k in all_keys)
+
             max_tiva_rel = max(
                 float(np.max(np.abs(arm_o[k] - sp_out[k])) / max(1.0, float(np.max(np.abs(sp_out[k])))))
                 for k in ("DVA", "FVA", "DVX", "c_E", "c_DVA", "c_FVA", "c_DVX", "dX", "dVA")
             )
             global_e = float(arm_o["c_E"].sum())
             fva_dvx_rel = abs(float(arm_o["c_FVA"].sum()) - float(arm_o["c_DVX"].sum())) / max(global_e, 1.0)
-            dva_fva_rel = float(np.max(np.abs(arm_o["c_DVA"] + arm_o["c_FVA"] - arm_o["c_E"]))) / max(
-                global_e, 1.0
-            )
+            sec_dva_fva_rel = float(
+                np.max(np.abs(arm_o["DVA"] + arm_o["FVA"] - in_raw["E"]))
+            ) / max(global_e, 1.0)
+            ctry_dva_fva_rel = float(
+                np.max(np.abs(arm_o["c_DVA"] + arm_o["c_FVA"] - arm_o["c_E"]))
+            ) / max(global_e, 1.0)
 
             assert max_b_err_sp < 1e-12 and arm_o["max_identity_err"] < 1e-12
 
@@ -338,18 +409,24 @@ def main() -> int:
                 "C": int(arm_o["C"]),
                 "S": int(arm_o["S"]),
                 "K": int(arm_o["K"]),
+                "reps": reps,
+                "interleaved": True,
                 "parity_class": "Class A (<1e-12)",
                 "max_b_err_vs_scipy": max_b_err_sp,
                 "max_b_err_vs_numpy": max_b_err_np,
                 "max_b_err_vs_c": max_b_err_c,
+                "max_all_arrays_err_vs_c": max_all_err_c,
+                "diff_count_all_arrays_vs_c": diff_count_all_c,
                 "max_tiva_rel_err_vs_scipy": max_tiva_rel,
                 "max_vB_minus_1": float(arm_o["max_identity_err"]),
                 "global_fva_minus_dvx_rel": fva_dvx_rel,
-                "dva_plus_fva_minus_e_rel": dva_fva_rel,
+                "sector_dva_plus_fva_minus_e_rel": sec_dva_fva_rel,
+                "country_dva_plus_fva_minus_e_rel": ctry_dva_fva_rel,
                 "arm64": {k: v for k, v in arm_res.items() if k != "output"},
                 "c_o3": {k: v for k, v in c_res.items() if k != "output"},
                 "numpy_accelerate": {k: v for k, v in np_res.items() if k != "output"},
                 "speedup_arm_vs_c_compute": c_res["compute_ms_median"] / arm_res["compute_ms_median"],
+                "speedup_arm_vs_c_e2e": c_res["e2e_ms_median"] / arm_res["e2e_ms_median"],
                 "speedup_arm_vs_numpy_compute": np_res["compute_ms_median"] / arm_res["compute_ms_median"],
                 "speedup_arm_vs_numpy_e2e": np_res["e2e_ms_median"] / arm_res["e2e_ms_median"],
             }
@@ -375,7 +452,6 @@ def main() -> int:
                         "dvx_pct": 100.0 * cdvx / ce,
                         "gvc_participation_pct": 100.0 * (cfva + cdvx) / ce,
                     })
-                in_raw = read_input_bin(inp_path)
                 for k_idx, sm in enumerate(ds_meta["shocks"]):
                     dy_sum = float(in_raw["dY"][k_idx].sum())
                     dva_sum = float(arm_o["dVA"][k_idx].sum())
@@ -383,6 +459,9 @@ def main() -> int:
                     primary_shocks.append({
                         "id": sm["id"],
                         "label": sm["label"],
+                        "calibration": sm["calibration"],
+                        "countries": sm["countries"],
+                        "sectors": sm["sectors"],
                         "global_demand_shock_usd_b": dy_sum / 1000.0,
                         "global_output_response_usd_b": dx_sum / 1000.0,
                         "global_va_response_usd_b": dva_sum / 1000.0,
@@ -395,16 +474,27 @@ def main() -> int:
             print(
                 f"[{label:13s}] ARM64={row['arm64']['compute_ms_median']:6.3f}ms "
                 f"(e2e={row['arm64']['e2e_ms_median']:5.2f}ms) | "
-                f"C -O3={row['c_o3']['compute_ms_median']:6.3f}ms ({row['speedup_arm_vs_c_compute']:.2f}x) | "
-                f"NumPy/Acc={row['numpy_accelerate']['compute_ms_median']:6.3f}ms "
+                f"C4={row['c_o3']['compute_ms_median']:6.3f}ms "
+                f"(e2e={row['c_o3']['e2e_ms_median']:5.2f}ms, "
+                f"comp {row['speedup_arm_vs_c_compute']:.2f}x, e2e {row['speedup_arm_vs_c_e2e']:.2f}x) | "
+                f"NumPy={row['numpy_accelerate']['compute_ms_median']:6.3f}ms "
                 f"(e2e={row['numpy_accelerate']['e2e_ms_median']:5.1f}ms, "
                 f"e2e {row['speedup_arm_vs_numpy_e2e']:.1f}x) | "
-                f"max|B-SP|={max_b_err_sp:.2e} | max|vB-1|={arm_o['max_identity_err']:.2e}"
+                f"diffs_vs_C={diff_count_all_c} | "
+                f"sec_res={sec_dva_fva_rel:.2e} | ctry_res={ctry_dva_fva_rel:.2e}"
             )
 
+    bin_bytes = arm_bin.stat().st_size
     out_payload = {
         "hardware": hw,
-        "binary_bytes": arm_bin.stat().st_size,
+        "binary_bytes": bin_bytes,
+        "binary_kib": round(bin_bytes / 1024.0, 2),
+        "methodology": {
+            "interleaved": True,
+            "equal_reps_all_engines": True,
+            "equal_cli_contract_with_output_write": True,
+            "scipy_imported_on_numpy_cli_path": False,
+        },
         "primary_dataset": manifest["primary_dataset"],
         "primary_max_identity_err": primary_max_id_err,
         "benchmarks": bench_rows,

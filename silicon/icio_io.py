@@ -33,7 +33,7 @@ Output format (`*.out.bin`):
     vB    [N]      column sums (v^T B)_j (identity check: all == 1.0)
     DVA   [N]      Domestic Value Added in gross exports
     FVA   [N]      Foreign Value Added in gross exports (backward GVC)
-    DVX   [N]      Indirect Domestic VA in third-country exports (forward GVC)
+    DVX   [N]      Domestic VA embodied in foreign gross exports (forward GVC)
     c_E   [C]      country total gross exports
     c_DVA [C]      country total DVA
     c_FVA [C]      country total FVA
@@ -197,3 +197,27 @@ def read_output_bin(path: pathlib.Path) -> dict[str, Any]:
         "dX": dx,
         "dVA": dva_shock,
     }
+
+
+def write_output_bin(path: pathlib.Path, result: dict[str, Any]) -> int:
+    """Write an ICIO binary output file matching the exact layout of `icio_arm64` and `icio_c`."""
+    import numpy as np
+
+    n = int(result["N"])
+    c = int(result["C"])
+    s = int(result["S"])
+    k = int(result["K"])
+    max_id_err = float(result["max_identity_err"])
+    ticks = int(result.get("compute_ticks", 0))
+    freq = int(result.get("cntfrq_hz", 0))
+
+    hdr = struct.pack("<5Qd2Q", OUTPUT_MAGIC, n, c, s, k, max_id_err, ticks, freq)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("wb") as fh:
+        fh.write(hdr)
+        for key in ("B", "v", "vB", "DVA", "FVA", "DVX", "c_E", "c_DVA", "c_FVA", "c_DVX"):
+            fh.write(np.ascontiguousarray(result[key], dtype="<f8").tobytes())
+        if k > 0:
+            fh.write(np.ascontiguousarray(result["dX"], dtype="<f8").tobytes())
+            fh.write(np.ascontiguousarray(result["dVA"], dtype="<f8").tobytes())
+    return expected_output_bytes(n, c, k)
