@@ -339,7 +339,7 @@ class Arm64Asm:
         w = 0xA8C00000 | (imm7 << 15) | (_check_reg(rt2) << 10) | (_check_reg(rn) << 5) | _check_reg(rt1)
         self.emit(w)
 
-    # ---------------- 16-bit Halfword Loads/Stores (int16_t feat_buf) ----------------
+    # ---------------- 16-bit Halfword Loads/Stores ----------------
 
     def ldrsh(self, xt: int, rn: int, imm_bytes: int = 0) -> None:
         """LDRSH Xt, [Xn, #imm] (sign-extended 16-bit load into 64-bit Xt)."""
@@ -567,7 +567,7 @@ class Arm64Asm:
         self.emit(0xB8A07800 | (_check_reg(rm) << 16) | (_check_reg(rn) << 5) | _check_reg(xt))
 
 
-    # ---------------- 32-bit uint32 Loads/Stores (Compact FE & Cluster Group IDs) ----------------
+    # ---------------- 32-bit uint32 Loads/Stores ----------------
 
     def ldr_w(self, wt: int, rn: int, imm_bytes: int = 0) -> None:
         """LDR Wt, [Xn, #imm] (zero-extending 32-bit uint32 load into 64-bit Xt)."""
