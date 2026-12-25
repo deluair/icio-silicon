@@ -1,10 +1,11 @@
 /*
- * Matched-algorithm, matched-blocking C baseline for `icio-silicon`.
+ * Fair, matched-algorithm, matched-blocking NEON-C baseline for `icio-silicon`.
  *
- * Implements the exact same algorithm, 4-row register blocking, 2-pair dual-accumulator
- * FP64 dot product, and binary wire format as `dist/icio_arm64`:
+ * Implements the exact same algorithm, 4-row x 4-wide (2 x float64x2_t) NEON register
+ * blocking, 2-pair dual-accumulator FP64 dot product, and binary wire format as
+ * `dist/icio_arm64`:
  *   1. Technical coefficients M = I - A and value-added shares v = VA / X
- *   2. In-place partial-pivoting LU factorization P * M = L * U (4-row blocked updates)
+ *   2. In-place partial-pivoting LU factorization P * M = L * U (4-row blocked NEON updates)
  *   3. Row-major forward (L Y = P) and backward (U B = Y) triangular solves -> B = (I - A)^{-1}
  *   4. OECD TiVA-style Value-Added in Gross Exports decomposition:
  *        vB = v^T B, DVA_j, FVA_j (backward GVC),
@@ -12,8 +13,10 @@
  *   5. Multi-scenario counterfactual final-demand shock batching:
  *        dX^{(k)} = B * dY^{(k)}, dVA^{(k)}_c = sum_{i in c} v_i * dX^{(k)}_i
  *
- * Compiled with `clang -O3 -mcpu=native` (same 4-row blocking & dot accumulator structure;
- * zero algorithmic or blocking handicaps).
+ * Compiled strictly IEEE-754 with `clang -O3 -mcpu=native` (zero `-ffast-math`).
+ * On ARM64, uses matched `<arm_neon.h>` 128-bit FP64 intrinsics so LLVM emits the same
+ * 4-wide `ldp q` + 8x `fmls.2d` + `stp q` inner loops as `dist/icio_arm64` (define
+ * `-DICIO_NO_NEON_INTRINSICS` to reproduce the plain auto-vectorized C baseline).
  */
 
 #include <fcntl.h>
@@ -25,6 +28,13 @@
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
+
+#if (defined(__aarch64__) || defined(__ARM_NEON)) && !defined(ICIO_NO_NEON_INTRINSICS)
+#include <arm_neon.h>
+#define ICIO_USE_NEON 1
+#else
+#define ICIO_USE_NEON 0
+#endif
 
 #define INPUT_MAGIC  0x4F49434930303031ULL
 #define OUTPUT_MAGIC 0x54554F4F49434931ULL
@@ -42,13 +52,193 @@ static inline uint64_t read_cntfrq(void) {
     return f;
 }
 
+#if ICIO_USE_NEON
+
+static inline void row_axpy_neg(double *restrict dst, const double *restrict src, size_t n, double scale) {
+    float64x2_t vs = vdupq_n_f64(scale);
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        float64x2_t s0 = vld1q_f64(src + j);
+        float64x2_t s1 = vld1q_f64(src + j + 2);
+        float64x2_t d0 = vld1q_f64(dst + j);
+        float64x2_t d1 = vld1q_f64(dst + j + 2);
+        d0 = vfmsq_f64(d0, s0, vs);
+        d1 = vfmsq_f64(d1, s1, vs);
+        vst1q_f64(dst + j, d0);
+        vst1q_f64(dst + j + 2, d1);
+    }
+    if (j + 2 <= n) {
+        float64x2_t s0 = vld1q_f64(src + j);
+        float64x2_t d0 = vld1q_f64(dst + j);
+        vst1q_f64(dst + j, vfmsq_f64(d0, s0, vs));
+        j += 2;
+    }
+    if (j < n) {
+        dst[j] = fma(-scale, src[j], dst[j]);
+    }
+}
+
+/* 4-row x 4-wide NEON rank-1 update matching `icio_arm64`'s `_row_axpy_neg_4` kernel */
+static inline void row_axpy_neg_4(
+    double *restrict d0,
+    double *restrict d1,
+    double *restrict d2,
+    double *restrict d3,
+    const double *restrict src,
+    size_t n,
+    double s0,
+    double s1,
+    double s2,
+    double s3
+) {
+    float64x2_t vs0 = vdupq_n_f64(s0);
+    float64x2_t vs1 = vdupq_n_f64(s1);
+    float64x2_t vs2 = vdupq_n_f64(s2);
+    float64x2_t vs3 = vdupq_n_f64(s3);
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        float64x2_t p0 = vld1q_f64(src + j);
+        float64x2_t p1 = vld1q_f64(src + j + 2);
+        float64x2_t a0 = vld1q_f64(d0 + j);
+        float64x2_t a1 = vld1q_f64(d0 + j + 2);
+        float64x2_t b0 = vld1q_f64(d1 + j);
+        float64x2_t b1 = vld1q_f64(d1 + j + 2);
+        float64x2_t c0 = vld1q_f64(d2 + j);
+        float64x2_t c1 = vld1q_f64(d2 + j + 2);
+        float64x2_t e0 = vld1q_f64(d3 + j);
+        float64x2_t e1 = vld1q_f64(d3 + j + 2);
+        a0 = vfmsq_f64(a0, p0, vs0);
+        a1 = vfmsq_f64(a1, p1, vs0);
+        b0 = vfmsq_f64(b0, p0, vs1);
+        b1 = vfmsq_f64(b1, p1, vs1);
+        c0 = vfmsq_f64(c0, p0, vs2);
+        c1 = vfmsq_f64(c1, p1, vs2);
+        e0 = vfmsq_f64(e0, p0, vs3);
+        e1 = vfmsq_f64(e1, p1, vs3);
+        vst1q_f64(d0 + j, a0);
+        vst1q_f64(d0 + j + 2, a1);
+        vst1q_f64(d1 + j, b0);
+        vst1q_f64(d1 + j + 2, b1);
+        vst1q_f64(d2 + j, c0);
+        vst1q_f64(d2 + j + 2, c1);
+        vst1q_f64(d3 + j, e0);
+        vst1q_f64(d3 + j + 2, e1);
+    }
+    if (j + 2 <= n) {
+        float64x2_t p0 = vld1q_f64(src + j);
+        vst1q_f64(d0 + j, vfmsq_f64(vld1q_f64(d0 + j), p0, vs0));
+        vst1q_f64(d1 + j, vfmsq_f64(vld1q_f64(d1 + j), p0, vs1));
+        vst1q_f64(d2 + j, vfmsq_f64(vld1q_f64(d2 + j), p0, vs2));
+        vst1q_f64(d3 + j, vfmsq_f64(vld1q_f64(d3 + j), p0, vs3));
+        j += 2;
+    }
+    if (j < n) {
+        double p = src[j];
+        d0[j] = fma(-s0, p, d0[j]);
+        d1[j] = fma(-s1, p, d1[j]);
+        d2[j] = fma(-s2, p, d2[j]);
+        d3[j] = fma(-s3, p, d3[j]);
+    }
+}
+
+static inline void row_axpy_pos(double *restrict dst, const double *restrict src, size_t n, double scale) {
+    float64x2_t vs = vdupq_n_f64(scale);
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        float64x2_t s0 = vld1q_f64(src + j);
+        float64x2_t s1 = vld1q_f64(src + j + 2);
+        float64x2_t d0 = vld1q_f64(dst + j);
+        float64x2_t d1 = vld1q_f64(dst + j + 2);
+        d0 = vfmaq_f64(d0, s0, vs);
+        d1 = vfmaq_f64(d1, s1, vs);
+        vst1q_f64(dst + j, d0);
+        vst1q_f64(dst + j + 2, d1);
+    }
+    if (j + 2 <= n) {
+        float64x2_t s0 = vld1q_f64(src + j);
+        float64x2_t d0 = vld1q_f64(dst + j);
+        vst1q_f64(dst + j, vfmaq_f64(d0, s0, vs));
+        j += 2;
+    }
+    if (j < n) {
+        dst[j] = fma(scale, src[j], dst[j]);
+    }
+}
+
+static inline void row_scale(double *restrict dst, size_t n, double scale) {
+    float64x2_t vs = vdupq_n_f64(scale);
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        float64x2_t d0 = vld1q_f64(dst + j);
+        float64x2_t d1 = vld1q_f64(dst + j + 2);
+        vst1q_f64(dst + j, vmulq_f64(d0, vs));
+        vst1q_f64(dst + j + 2, vmulq_f64(d1, vs));
+    }
+    if (j + 2 <= n) {
+        vst1q_f64(dst + j, vmulq_f64(vld1q_f64(dst + j), vs));
+        j += 2;
+    }
+    if (j < n) {
+        dst[j] *= scale;
+    }
+}
+
+static inline void row_swap(double *restrict a, double *restrict b, size_t n) {
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        float64x2_t a0 = vld1q_f64(a + j);
+        float64x2_t a1 = vld1q_f64(a + j + 2);
+        float64x2_t b0 = vld1q_f64(b + j);
+        float64x2_t b1 = vld1q_f64(b + j + 2);
+        vst1q_f64(a + j, b0);
+        vst1q_f64(a + j + 2, b1);
+        vst1q_f64(b + j, a0);
+        vst1q_f64(b + j + 2, a1);
+    }
+    if (j + 2 <= n) {
+        float64x2_t a0 = vld1q_f64(a + j);
+        float64x2_t b0 = vld1q_f64(b + j);
+        vst1q_f64(a + j, b0);
+        vst1q_f64(b + j, a0);
+        j += 2;
+    }
+    if (j < n) {
+        double tmp = a[j];
+        a[j] = b[j];
+        b[j] = tmp;
+    }
+}
+
+/* 2-pair (4-lane) NEON FP64 dot product matching `icio_arm64`'s `_dot_neon` dual-accumulator layout */
+static inline double dot_vec(const double *restrict a, const double *restrict b, size_t n) {
+    float64x2_t acc0 = vdupq_n_f64(0.0);
+    float64x2_t acc1 = vdupq_n_f64(0.0);
+    size_t j = 0;
+    for (; j + 4 <= n; j += 4) {
+        acc0 = vfmaq_f64(acc0, vld1q_f64(a + j),     vld1q_f64(b + j));
+        acc1 = vfmaq_f64(acc1, vld1q_f64(a + j + 2), vld1q_f64(b + j + 2));
+    }
+    acc0 = vaddq_f64(acc0, acc1);
+    if (j + 2 <= n) {
+        acc0 = vfmaq_f64(acc0, vld1q_f64(a + j), vld1q_f64(b + j));
+        j += 2;
+    }
+    double acc = vpaddd_f64(acc0);
+    if (j < n) {
+        acc = fma(a[j], b[j], acc);
+    }
+    return acc;
+}
+
+#else
+
 static inline void row_axpy_neg(double *restrict dst, const double *restrict src, size_t n, double scale) {
     for (size_t j = 0; j < n; ++j) {
         dst[j] -= scale * src[j];
     }
 }
 
-/* 4-row blocked rank-1 update matching `icio_arm64`'s `_row_axpy_neg_4` kernel */
+/* 4-row blocked rank-1 update (plain auto-vectorized C fallback) */
 static inline void row_axpy_neg_4(
     double *restrict d0,
     double *restrict d1,
@@ -82,6 +272,14 @@ static inline void row_scale(double *restrict dst, size_t n, double scale) {
     }
 }
 
+static inline void row_swap(double *restrict a, double *restrict b, size_t n) {
+    for (size_t j = 0; j < n; ++j) {
+        double tmp = a[j];
+        a[j] = b[j];
+        b[j] = tmp;
+    }
+}
+
 /* 2-pair (4-lane) FP64 dot product matching `icio_arm64`'s `_dot_neon` dual-accumulator layout */
 static inline double dot_vec(const double *restrict a, const double *restrict b, size_t n) {
     double acc0 = 0.0, acc1 = 0.0, acc2 = 0.0, acc3 = 0.0;
@@ -105,6 +303,8 @@ static inline double dot_vec(const double *restrict a, const double *restrict b,
     }
     return acc;
 }
+
+#endif
 
 int main(int argc, char **argv) {
     if (argc != 3) {
@@ -215,11 +415,7 @@ int main(int argc, char **argv) {
         if (p != k) {
             double *rk = M + k * N;
             double *rp = M + p * N;
-            for (size_t j = 0; j < N; ++j) {
-                double tmp = rk[j];
-                rk[j] = rp[j];
-                rp[j] = tmp;
-            }
+            row_swap(rk, rp, N);
             size_t tp = piv[k];
             piv[k] = piv[p];
             piv[p] = tp;

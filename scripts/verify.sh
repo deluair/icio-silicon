@@ -9,10 +9,16 @@ if [[ ! -x "$PY" ]]; then
   PY="$(command -v python3)"
 fi
 
-echo "=== [Gate 1/6] Build raw ARM64 NEON binary (stdlib-only) & matched 4-row blocked C -O3 baseline ==="
+echo "=== [Gate 1/6] Build raw ARM64 NEON binary (stdlib-only) & Fair NEON-C (-O3 -mcpu=native) baseline ==="
 python3 silicon/build_icio.py
 mkdir -p build
-clang -O3 -mcpu=native baselines/c/icio_c.c -o build/icio_c -lm
+clang -O3 -mcpu=native -Wall -Wextra baselines/c/icio_c.c -o build/icio_c -lm
+NEON_C_FMLS="$(otool -tvj build/icio_c | grep -c 'fmls\.2d' || true)"
+if [[ "${NEON_C_FMLS:-0}" -lt 8 ]]; then
+  echo "FAIL: Fair NEON-C baseline build/icio_c emitted only ${NEON_C_FMLS:-0} fmls.2d opcodes (expected >=8)"
+  exit 1
+fi
+echo "Verified Fair NEON-C baseline build/icio_c (${NEON_C_FMLS} fmls.2d NEON opcodes, strict IEEE-754)."
 
 echo "=== [Gate 2/6] Binary hygiene, codesign, zero external symbols, NEON opcodes, zero private leaks ==="
 "$PY" -m pytest -q tests/test_binary_hygiene.py

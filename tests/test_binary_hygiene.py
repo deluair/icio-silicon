@@ -12,7 +12,9 @@ BIN_PATH = ROOT / "dist" / "icio_arm64"
 # Assemble sensitive patterns dynamically so this test file itself can be scanned cleanly
 _PRIV_PATTERNS = [
     "/" + "Users/[A-Za-z0-9_.-]+",
+    "/" + "home/[A-Za-z0-9_.-]+",
     "/" + "Volumes/[A-Za-z0-9_.-]+",
+    "@gmail" + r"\.com",
     "agent" + "box[0-9]*",
     "dulal" + "m[0-9]+",
     "mac" + "mini",

@@ -3,11 +3,12 @@
 Measures BOTH compute-only timing and end-to-end CLI latency across all 4 real
 OECD ICIO 2025 (2022 benchmark year) datasets (N = 64, 128, 256, 512):
   1. `dist/icio_arm64`    — Raw ARM64 + 128-bit NEON FP64 machine code (16.24 KiB, 0 external calls)
-  2. `build/icio_c`       — Matched 4-row blocked C baseline (`clang -O3 -mcpu=native`)
-  3. `NumPy / Accelerate` — `numpy.linalg.solve` (Apple Accelerate BLAS/LAPACK, zero SciPy import)
-  4. `SciPy / Accelerate` — `scipy.linalg.inv` parity oracle
+  2. `build/icio_c`       — Fair matched 4-row x 4-wide NEON-C baseline (`clang -O3 -mcpu=native`)
+  3. `icio_c_plain`       — Plain auto-vectorized C (`clang -O3 -mcpu=native -DICIO_NO_NEON_INTRINSICS`)
+  4. `NumPy / Accelerate` — `numpy.linalg.solve` (Apple Accelerate BLAS/LAPACK, zero SciPy import)
+  5. `SciPy / Accelerate` — `scipy.linalg.inv` parity oracle
 
-All three engines run the EXACT same CLI contract (`<input.bin> <output.out.bin>`),
+All CLI engines run the EXACT same CLI contract (`<input.bin> <output.out.bin>`),
 equal repetition counts (15 reps for N <= 256, 9 reps for N = 512), and interleaved
 execution order across engines to eliminate thermal/frequency drift bias.
 
@@ -60,28 +61,32 @@ def _stats(vals: list[float]) -> dict[str, float]:
 def _run_interleaved_bench(
     arm_bin: pathlib.Path,
     c_bin: pathlib.Path,
+    c_plain_bin: pathlib.Path,
     inp_path: pathlib.Path,
     tmp: pathlib.Path,
     ds_name: str,
     reps: int,
     warmup: int = 3,
-) -> tuple[dict, dict, dict]:
+) -> tuple[dict, dict, dict, dict]:
     arm_out = tmp / f"{ds_name}_arm.out.bin"
     c_out = tmp / f"{ds_name}_c.out.bin"
+    cp_out = tmp / f"{ds_name}_cplain.out.bin"
     np_out = tmp / f"{ds_name}_np.out.bin"
 
     arm_cmd = [str(arm_bin), str(inp_path), str(arm_out)]
     c_cmd = [str(c_bin), str(inp_path), str(c_out)]
+    cp_cmd = [str(c_plain_bin), str(inp_path), str(cp_out)]
     np_cmd = [sys.executable, "-m", "baselines.python.icio_oracle", str(inp_path), str(np_out)]
     env_cwd = str(ROOT)
 
     # Preload input in memory for NumPy compute-only timing (matches in-binary timer excluding I/O)
     in_data = read_input_bin(inp_path)
 
-    # Equal warm-up across all three engines
+    # Equal warm-up across all four engines
     for _ in range(warmup):
         subprocess.run(arm_cmd, check=True, cwd=env_cwd)
         subprocess.run(c_cmd, check=True, cwd=env_cwd)
+        subprocess.run(cp_cmd, check=True, cwd=env_cwd)
         subprocess.run(np_cmd, check=True, cwd=env_cwd)
         solve_icio_numpy(in_data, use_scipy_inv=False)
 
@@ -89,17 +94,21 @@ def _run_interleaved_bench(
     arm_e2e: list[float] = []
     c_comp: list[float] = []
     c_e2e: list[float] = []
+    cp_comp: list[float] = []
+    cp_e2e: list[float] = []
     np_comp: list[float] = []
     np_e2e: list[float] = []
 
     last_arm = None
     last_c = None
+    last_cp = None
     last_np = None
 
     # Interleaved repetitions with rotating engine order to remove ordering/thermal bias
-    engines = ("arm", "c", "np")
+    engines = ("arm", "c", "c_plain", "np")
+    n_eng = len(engines)
     for rep in range(reps):
-        order = engines[rep % 3 :] + engines[: rep % 3]
+        order = engines[rep % n_eng :] + engines[: rep % n_eng]
         for eng in order:
             if eng == "arm":
                 t0 = time.perf_counter()
@@ -115,6 +124,13 @@ def _run_interleaved_bench(
                 last_c = read_output_bin(c_out)
                 c_e2e.append((t1 - t0) * 1000.0)
                 c_comp.append(float(last_c["compute_ms"]))
+            elif eng == "c_plain":
+                t0 = time.perf_counter()
+                subprocess.run(cp_cmd, check=True, cwd=env_cwd)
+                t1 = time.perf_counter()
+                last_cp = read_output_bin(cp_out)
+                cp_e2e.append((t1 - t0) * 1000.0)
+                cp_comp.append(float(last_cp["compute_ms"]))
             else:
                 # Warm in-process compute-only timing
                 last_np = solve_icio_numpy(in_data, use_scipy_inv=False)
@@ -143,6 +159,7 @@ def _run_interleaved_bench(
     return (
         _pack(arm_comp, arm_e2e, last_arm),
         _pack(c_comp, c_e2e, last_c),
+        _pack(cp_comp, cp_e2e, last_cp),
         _pack(np_comp, np_e2e, last_np),
     )
 
@@ -291,7 +308,7 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     )
     ax2.loglog(
         ns, c_comp, marker="s", linewidth=2.0, markersize=6, linestyle="--",
-        color="#2563EB", label="C -O3 compute (matched 4-row blocked)", zorder=3,
+        color="#2563EB", label="Fair NEON-C -O3 compute (matched 4-row)", zorder=3,
     )
     ax2.loglog(
         ns, np_comp, marker="^", linewidth=2.1, markersize=6.5,
@@ -303,7 +320,7 @@ def _generate_figure(results: dict, out_png: pathlib.Path) -> None:
     )
     ax2.loglog(
         ns, c_e2e, marker="s", linewidth=1.4, markersize=4.8, linestyle="-.",
-        color="#1D4ED8", alpha=0.85, label="C -O3 end-to-end CLI (4-row blocked)", zorder=2,
+        color="#1D4ED8", alpha=0.85, label="Fair NEON-C -O3 end-to-end CLI", zorder=2,
     )
     ax2.loglog(
         ns, np_e2e, marker="^", linewidth=1.4, markersize=5, linestyle=":",
@@ -365,12 +382,20 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory() as tmpdir:
         tmp = pathlib.Path(tmpdir)
+        c_plain_bin = tmp / "icio_c_plain"
+        subprocess.run(
+            [
+                "clang", "-O3", "-mcpu=native", "-DICIO_NO_NEON_INTRINSICS",
+                str(ROOT / "baselines" / "c" / "icio_c.c"), "-o", str(c_plain_bin), "-lm",
+            ],
+            check=True,
+        )
         for ds_name, label in DATASETS:
             inp_path = ROOT / "data" / f"{ds_name}.bin"
             reps = 15 if "32x16" not in ds_name else 9
 
-            arm_res, c_res, np_res = _run_interleaved_bench(
-                arm_bin, c_bin, inp_path, tmp, ds_name, reps=reps, warmup=3
+            arm_res, c_res, cp_res, np_res = _run_interleaved_bench(
+                arm_bin, c_bin, c_plain_bin, inp_path, tmp, ds_name, reps=reps, warmup=3
             )
             sp_out = solve_file(inp_path, use_scipy_inv=True)
             in_raw = read_input_bin(inp_path)
@@ -385,6 +410,10 @@ def main() -> int:
 
             all_keys = ("B", "v", "vB", "DVA", "FVA", "DVX", "c_E", "c_DVA", "c_FVA", "c_DVX", "dX", "dVA")
             max_all_err_c = max(float(np.max(np.abs(arm_o[k] - c_o[k]))) for k in all_keys)
+            max_all_rel_err_c = max(
+                float(np.max(np.abs(arm_o[k] - c_o[k])) / max(1.0, float(np.max(np.abs(c_o[k])))))
+                for k in all_keys
+            )
             diff_count_all_c = sum(int(np.sum(arm_o[k] != c_o[k])) for k in all_keys)
 
             max_tiva_rel = max(
@@ -416,6 +445,7 @@ def main() -> int:
                 "max_b_err_vs_numpy": max_b_err_np,
                 "max_b_err_vs_c": max_b_err_c,
                 "max_all_arrays_err_vs_c": max_all_err_c,
+                "max_all_arrays_rel_err_vs_c": max_all_rel_err_c,
                 "diff_count_all_arrays_vs_c": diff_count_all_c,
                 "max_tiva_rel_err_vs_scipy": max_tiva_rel,
                 "max_vB_minus_1": float(arm_o["max_identity_err"]),
@@ -424,9 +454,14 @@ def main() -> int:
                 "country_dva_plus_fva_minus_e_rel": ctry_dva_fva_rel,
                 "arm64": {k: v for k, v in arm_res.items() if k != "output"},
                 "c_o3": {k: v for k, v in c_res.items() if k != "output"},
+                "c_o3_plain": {k: v for k, v in cp_res.items() if k != "output"},
                 "numpy_accelerate": {k: v for k, v in np_res.items() if k != "output"},
                 "speedup_arm_vs_c_compute": c_res["compute_ms_median"] / arm_res["compute_ms_median"],
                 "speedup_arm_vs_c_e2e": c_res["e2e_ms_median"] / arm_res["e2e_ms_median"],
+                "speedup_arm_vs_c_plain_compute": (
+                    cp_res["compute_ms_median"] / arm_res["compute_ms_median"]
+                ),
+                "speedup_arm_vs_c_plain_e2e": cp_res["e2e_ms_median"] / arm_res["e2e_ms_median"],
                 "speedup_arm_vs_numpy_compute": np_res["compute_ms_median"] / arm_res["compute_ms_median"],
                 "speedup_arm_vs_numpy_e2e": np_res["e2e_ms_median"] / arm_res["e2e_ms_median"],
             }
@@ -474,14 +509,15 @@ def main() -> int:
             print(
                 f"[{label:13s}] ARM64={row['arm64']['compute_ms_median']:6.3f}ms "
                 f"(e2e={row['arm64']['e2e_ms_median']:5.2f}ms) | "
-                f"C4={row['c_o3']['compute_ms_median']:6.3f}ms "
+                f"FairC={row['c_o3']['compute_ms_median']:6.3f}ms "
                 f"(e2e={row['c_o3']['e2e_ms_median']:5.2f}ms, "
-                f"comp {row['speedup_arm_vs_c_compute']:.2f}x, e2e {row['speedup_arm_vs_c_e2e']:.2f}x) | "
+                f"comp {row['speedup_arm_vs_c_compute']:.3f}x, e2e {row['speedup_arm_vs_c_e2e']:.2f}x) | "
+                f"PlainC={row['c_o3_plain']['compute_ms_median']:6.3f}ms "
+                f"(comp {row['speedup_arm_vs_c_plain_compute']:.3f}x) | "
                 f"NumPy={row['numpy_accelerate']['compute_ms_median']:6.3f}ms "
                 f"(e2e={row['numpy_accelerate']['e2e_ms_median']:5.1f}ms, "
                 f"e2e {row['speedup_arm_vs_numpy_e2e']:.1f}x) | "
-                f"diffs_vs_C={diff_count_all_c} | "
-                f"sec_res={sec_dva_fva_rel:.2e} | ctry_res={ctry_dva_fva_rel:.2e}"
+                f"diffs_vs_C={diff_count_all_c}"
             )
 
     bin_bytes = arm_bin.stat().st_size
@@ -494,6 +530,12 @@ def main() -> int:
             "equal_reps_all_engines": True,
             "equal_cli_contract_with_output_write": True,
             "scipy_imported_on_numpy_cli_path": False,
+            "c_o3_baseline": (
+                "Fair matched 4-row x 4-wide <arm_neon.h> NEON-C (-O3 -mcpu=native, strict IEEE-754)"
+            ),
+            "c_o3_plain_baseline": (
+                "Plain auto-vectorized C (-O3 -mcpu=native -DICIO_NO_NEON_INTRINSICS, strict IEEE-754)"
+            ),
         },
         "primary_dataset": manifest["primary_dataset"],
         "primary_max_identity_err": primary_max_id_err,
